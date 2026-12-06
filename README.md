@@ -39,7 +39,7 @@ Use `~/3033_proj` as the course project directory on Bursting. It contains the l
    bash start-ragflow-burst.sh
    ```
 
-   Open the OnDemand URL printed after the health check passes and keep the terminal running. Pass the staging directory as the first argument if you use a different path.
+   Open the OnDemand URL printed after the health check passes and keep the terminal running. Pass the staging directory as the first argument if you use a different path. If the URL shows **403 Forbidden** after the health check passes, check `web.log` in the printed startup log directory. An `access forbidden by rule` message identifies the proxy address that Nginx rejected. The launcher allows both verified NYU OnDemand proxies. Use `RAGFLOW_OOD_PROXY_IP` to override the list if NYU changes the proxy and you have verified its address.
 4. If either model is missing, run the `serve-models.sh pull` command printed by the launcher in a second terminal on the same worker. Registry access is needed for the download unless the weights are already staged. Run `python3 ~/3033_proj/check-models.py` from that worker to check the chat and embedding endpoints independently.
 5. In RAGFlow, add the Ollama provider at `http://127.0.0.1:11434`. Select `llama3.2:3b` for chat and `bge-m3:latest` for embeddings. Create a dataset named `Marigold Archive`, upload [the demo document](demo-knowledge.txt), and wait for parsing to finish. Create a chat assistant using that dataset and enable citations if the UI offers the option.
 6. Ask “When does the Marigold Archive open on Tuesdays?” Expect **10:15 a.m.** with a citation to the guide. Then ask “How much is admission?” Expect the assistant to say the guide lacks that information.

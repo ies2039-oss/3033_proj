@@ -11,7 +11,7 @@ if [[ ${1:-} == --help ]]; then
   printf '%s\n' 'Usage: bash start-ragflow-burst.sh [Bursting staging directory]' \
     'Default staging directory: /scratch/$USER/ragflow-burst' \
     'Put serve-models.sh next to this launcher. Run inside a Bursting allocation.' \
-    'Set RAGFLOW_OOD_PROXY_IP if the portal proxy address changes.'
+    'Set RAGFLOW_OOD_PROXY_IP to override the verified OnDemand proxy allowlist.'
   exit 0
 fi
 [[ $# -le 1 ]] || fail 'Run with --help for usage.'
@@ -23,9 +23,15 @@ host=$(hostname -s)
 [[ $host =~ ^[A-Za-z0-9-]+$ ]] || fail 'Unexpected compute hostname.'
 
 node_ip=${RAGFLOW_NODE_IP:-$(hostname -I | awk '{for (i=1;i<=NF;i++) if ($i ~ /^[0-9.]+$/) {print $i; exit}}')}
-ood_proxy_ip=${RAGFLOW_OOD_PROXY_IP:-10.144.0.49}
 ipv4='^([0-9]{1,3}\.){3}[0-9]{1,3}$'
-[[ $node_ip =~ $ipv4 && $ood_proxy_ip =~ $ipv4 && $node_ip != 127.* ]] || fail 'Set valid IPv4 addresses for the worker and OnDemand proxy.'
+[[ $node_ip =~ $ipv4 && $node_ip != 127.* ]] || fail 'Set a valid non-loopback IPv4 address for RAGFLOW_NODE_IP.'
+
+# NYU OnDemand forwards requests through either of its two verified proxy nodes.
+ood_proxy_ips=(10.144.0.49 10.144.0.50)
+if [[ -n ${RAGFLOW_OOD_PROXY_IP:-} ]]; then
+  [[ $RAGFLOW_OOD_PROXY_IP =~ $ipv4 ]] || fail 'Set a valid IPv4 address for RAGFLOW_OOD_PROXY_IP.'
+  ood_proxy_ips=("$RAGFLOW_OOD_PROXY_IP")
+fi
 
 command -v singularity >/dev/null || fail 'SingularityCE is required for the staged images.'
 [[ -r $script_dir/serve-models.sh ]] || fail 'Copy serve-models.sh next to this launcher.'
@@ -238,7 +244,7 @@ http {
   }
   server {
     listen $node_ip:8080;
-    allow $ood_proxy_ip;
+$(printf '    allow %s;\n' "${ood_proxy_ips[@]}")
     deny all;
     set \$ragflow_authorization \$http_x_ragflow_authorization;
     include "$runtime/routes.conf";
