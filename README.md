@@ -21,18 +21,26 @@ RAGFlow has been downloaded to NYU HPC Bursting, and the Slurm submission dry ru
 
 You need access to NYU HPC Bursting and its OnDemand Jupyter service. The launcher uses Bash, SingularityCE, and Python 3 on the allocated Linux worker.
 
-To get a local copy of the course project, run `git clone --branch codex/nyu-bursting https://github.com/ies2039-oss/3033_proj.git`.
+Use `~/3033_proj` as the course project directory on Bursting. It contains the launch scripts, model checker, and demo document. The upstream RAGFlow source checkout, if present, is in `/scratch/$USER/ragflow`. The launcher uses `/scratch/$USER/ragflow-burst` for container images, model weights, and persistent app state.
 
-1. Put `start-ragflow-burst.sh` and `serve-models.sh` next to each other on Bursting. Copy `check-models.py` there for the optional model checks, and keep `demo-knowledge.txt` available to upload in the UI.
-2. Stage the container images in `/scratch/$USER/ragflow-burst/images`. The launcher expects `ragflow-v1.0.0.sif`, `mysql.sif`, `search.sif` (Elasticsearch), `silo.sif`, `kvrocks.sif`, `nats.sif`, and `ollama.sif`. If you are using the existing staged deployment, reuse its images and model cache. See the [RAGFlow v1.0.0 documentation](https://ragflow.io/docs/v1.0.0/) and [NYU container guide](https://services.rt.nyu.edu/docs/hpc/containers/intro/) for staging components on a fresh account.
-3. In Bursting OnDemand, start a Jupyter allocation on `n2c48m24` with `--cpus-per-task=4 --mem=20G`. Open a terminal on that worker. If you copied the scripts to your Bursting home directory, run:
+1. In a Bursting terminal, clone the course project into your home directory:
 
    ```bash
-   bash ~/start-ragflow-burst.sh
+   git clone --single-branch --branch codex/nyu-bursting \
+     https://github.com/ies2039-oss/3033_proj.git ~/3033_proj
+   ```
+
+   If GitHub access is unavailable from Bursting, create `~/3033_proj` and use JupyterLab to upload `start-ragflow-burst.sh` and `serve-models.sh` from your local checkout. Keep the two scripts side by side. Copy `check-models.py` there for the optional model checks, and keep `demo-knowledge.txt` available to upload in the UI.
+2. Stage the container images in `/scratch/$USER/ragflow-burst/images`. The launcher expects `ragflow-v1.0.0.sif`, `mysql.sif`, `search.sif` (Elasticsearch), `silo.sif`, `kvrocks.sif`, `nats.sif`, and `ollama.sif`. If you are using the existing staged deployment, reuse its images and model cache. See the [RAGFlow v1.0.0 documentation](https://ragflow.io/docs/v1.0.0/) and [NYU container guide](https://services.rt.nyu.edu/docs/hpc/containers/intro/) for staging components on a fresh account.
+3. In Bursting OnDemand, start a Jupyter allocation on `n2c48m24` with `--cpus-per-task=4 --mem=20G`. Open a terminal on that worker and run:
+
+   ```bash
+   cd ~/3033_proj
+   bash start-ragflow-burst.sh
    ```
 
    Open the OnDemand URL printed after the health check passes and keep the terminal running. Pass the staging directory as the first argument if you use a different path.
-4. If either model is missing, run the `serve-models.sh pull` command printed by the launcher in a second terminal on the same worker. Registry access is needed for the download unless the weights are already staged. Run `python3 ~/check-models.py` from that worker to check the chat and embedding endpoints independently.
+4. If either model is missing, run the `serve-models.sh pull` command printed by the launcher in a second terminal on the same worker. Registry access is needed for the download unless the weights are already staged. Run `python3 ~/3033_proj/check-models.py` from that worker to check the chat and embedding endpoints independently.
 5. In RAGFlow, add the Ollama provider at `http://127.0.0.1:11434`. Select `llama3.2:3b` for chat and `bge-m3:latest` for embeddings. Create a dataset named `Marigold Archive`, upload [the demo document](demo-knowledge.txt), and wait for parsing to finish. Create a chat assistant using that dataset and enable citations if the UI offers the option.
 6. Ask “When does the Marigold Archive open on Tuesdays?” Expect **10:15 a.m.** with a citation to the guide. Then ask “How much is admission?” Expect the assistant to say the guide lacks that information.
 
