@@ -10,8 +10,8 @@
 
 - Run the current prototype on a single NYU HPC Bursting Slurm worker. Use the upstream RAGFlow v1.0.0 UI, API, and ingestion worker in SingularityCE containers.
 - Use `start-ragflow-burst.sh` to bring up Ollama, MySQL, Elasticsearch, Silo object storage, Kvrocks, NATS, and RAGFlow. Keep web access through NYU OnDemand. Keep service traffic on loopback wherever the implementation supports it.
-- Use `serve-models.sh` for Ollama startup or model downloads and `check-models.py` for HTTP smoke tests. Keep RAGFlow’s Ollama provider aligned with `127.0.0.1:11434`, `llama3.2:3b` for chat, and `bge-m3:latest` for embeddings unless a task changes the stack.
-- For the planned analysis layer, use Python and integrate the proposed LangChain dataframe/code agent. Retrieve the method and assumptions before mapping CSV columns. Ask for clarification when a required mapping is ambiguous. Execute generated code in an isolated environment and return the code, results, citations, and deviations. Use the same model and dataframe agent for both proposed Groq benchmark runs.
+- Use `serve-models.sh` for Ollama startup or model downloads and `check-models.py` for HTTP smoke tests. Ollama listens on `127.0.0.1` with `OLLAMA_PORT` defaulting to `11434`. Register the printed URL in RAGFlow’s Model providers settings with `llama3.2:3b` for chat and `bge-m3:latest` for embeddings unless a task changes the stack.
+- Use the RAGFlow Workflow Agent for the model and tool-calling loop. Run generated Python through the Bursting bridge. Retrieve the method and assumptions before mapping CSV columns. Ask for clarification when a required mapping is ambiguous. Execute code in an isolated environment and return the code, results, citations, and deviations. Use the same model and dataframe agent for both proposed Groq benchmark runs.
 
 ## Build and test
 

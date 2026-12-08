@@ -11,10 +11,18 @@ if [[ ${1:-} == --help ]]; then
   printf '%s\n' 'Usage: bash start-ragflow-burst.sh [Bursting staging directory]' \
     'Default staging directory: /scratch/$USER/ragflow-burst' \
     'Put serve-models.sh next to this launcher. Run inside a Bursting allocation.' \
+    'Set OLLAMA_PORT to change the local Ollama port (default 11434).' \
+    'Set RAGFLOW_DATAFRAME_CANVAS_ID to enable local tools in that workflow draft.' \
     'Set RAGFLOW_OOD_PROXY_IP to override the verified OnDemand proxy allowlist.'
   exit 0
 fi
 [[ $# -le 1 ]] || fail 'Run with --help for usage.'
+
+export OLLAMA_PORT="${OLLAMA_PORT:-11434}"
+[[ $OLLAMA_PORT =~ ^[1-9][0-9]{0,4}$ ]] && (( OLLAMA_PORT <= 65535 )) || fail 'OLLAMA_PORT must be an integer from 1 to 65535.'
+stack_ports='3306|4222|6666|8080|9000|9001|9200|9300|9380|9381'
+[[ ! $OLLAMA_PORT =~ ^($stack_ports)$ ]] || fail "OLLAMA_PORT $OLLAMA_PORT is reserved by another service in this stack."
+ollama_base_url="http://127.0.0.1:$OLLAMA_PORT"
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 base=$(cd -- "${1:-/scratch/$USER/ragflow-burst}" && pwd) || fail 'Bursting staging directory is missing.'
@@ -40,11 +48,25 @@ for image in ragflow-v1.0.0 mysql search silo kvrocks nats ollama; do
   [[ -s $images/$image.sif ]] || fail "Missing image: $images/$image.sif"
 done
 
+dataframe_canvas_id=${RAGFLOW_DATAFRAME_CANVAS_ID:-}
+if [[ -n $dataframe_canvas_id ]]; then
+  [[ $dataframe_canvas_id =~ ^[a-f0-9]{32}$ ]] || fail 'Set a valid RAGFlow workflow ID.'
+  dataframe_api=$base/local-tools/bin/ragflow_server
+  dataframe_input=$base/analysis-inputs
+  dataframe_venv=$base/dataframe-venv
+  dataframe_bridge=$script_dir/bursting_python_bridge.py
+  dataframe_python=/share/apps/pyenv/py3.9
+  [[ -x $dataframe_api && -r $dataframe_bridge && -d $dataframe_input && -x $dataframe_venv/bin/python ]] || \
+    fail 'Local dataframe tools are missing their built API, bridge, input directory, or Python environment. See README.md.'
+  [[ -x $dataframe_python/bin/python3.9 && -x /usr/bin/bwrap ]] || \
+    fail 'Local dataframe tools require Bursting Python 3.9 and Bubblewrap.'
+fi
+
 state=$base/state-v1
 mkdir -p "$state"/{mysql,kvrocks,nats,search,esconf,eslogs,silo,appconf,applogs} "$base/models" "$base/logs"
 exec 9>"$state/launcher.lock"
 flock -n 9 || fail 'Another RAGFlow launcher is already using this state directory.'
-if ss -H -ltn | awk '$4 ~ /:(3306|4222|6666|8080|9000|9001|9200|9300|9380|9381|11434)$/ {found=1} END {exit !found}'; then
+if ss -H -ltn | awk -v ports="$stack_ports|$OLLAMA_PORT" '$4 ~ (":(" ports ")$") {found=1} END {exit !found}'; then
   fail 'A required port is already in use. Use the running deployment or start on a fresh worker.'
 fi
 
@@ -122,7 +144,7 @@ export ES_HOST=127.0.0.1 KVROCKS_HOST=127.0.0.1 KVROCKS_PORT=6666 REDIS_PASSWORD
 export NATS_HOST=127.0.0.1 MINIO_HOST=127.0.0.1 MINIO_USER=ragflow MINIO_PASSWORD="$SILO_PASSWORD"
 export MINIO_ROOT_USER="$MINIO_USER" MINIO_ROOT_PASSWORD="$MINIO_PASSWORD"
 export RAGFLOW_HOST=127.0.0.1 DOC_ENGINE=elasticsearch DB_TYPE=mysql CLICKHOUSE_HOST=127.0.0.1 CLICKHOUSE_TCP_PORT=9900
-export OLLAMA_SIF="$images/ollama.sif" OLLAMA_MODELS="$base/models" OLLAMA_PORT=11434
+export OLLAMA_SIF="$images/ollama.sif" OLLAMA_MODELS="$base/models"
 
 start ollama bash "$script_dir/serve-models.sh" serve
 start mysql singularity run -B "$state/mysql:/var/lib/mysql,$runtime:/var/run/mysqld" \
@@ -153,18 +175,29 @@ if [[ $(search_status) == 401 ]]; then
 fi
 [[ $(search_status) == 200 ]] || fail 'Elasticsearch did not accept the deployment credential.'
 
-wait_for Ollama curl -fsS --max-time 3 http://127.0.0.1:11434/api/tags
-models=$(curl -fsS --max-time 5 http://127.0.0.1:11434/api/tags)
+wait_for Ollama curl -fsS --max-time 3 "$ollama_base_url/api/tags"
+models=$(curl -fsS --max-time 5 "$ollama_base_url/api/tags")
 if [[ $models != *'"llama3.2:3b"'* || $models != *'"bge-m3:latest"'* ]]; then
   printf 'A model is missing. Download both with this command from another Bursting terminal:\n'
-  printf 'OLLAMA_SIF=%q OLLAMA_MODELS=%q bash %q pull\n' "$OLLAMA_SIF" "$OLLAMA_MODELS" "$script_dir/serve-models.sh"
+  printf 'OLLAMA_PORT=%q OLLAMA_SIF=%q OLLAMA_MODELS=%q bash %q pull\n' \
+    "$OLLAMA_PORT" "$OLLAMA_SIF" "$OLLAMA_MODELS" "$script_dir/serve-models.sh"
 fi
 
 app=(singularity exec --pwd /ragflow -B "$state/appconf:/ragflow/conf,$state/applogs:/ragflow/logs,$tokenizer:/ragflow/deps/cl100k_base.tiktoken:ro" "$images/ragflow-v1.0.0.sif")
 "${app[@]}" /ragflow/entrypoint.sh --init-model-provider-tables >"$log_dir/migrate.log" 2>&1 || \
   fail "Database migrations failed. See $log_dir/migrate.log."
 start admin "${app[@]}" /ragflow/bin/ragflow_server --admin --init-superuser
-start api "${app[@]}" /ragflow/bin/ragflow_server --api
+if [[ -n $dataframe_canvas_id ]]; then
+  app_binds="$state/appconf:/ragflow/conf,$state/applogs:/ragflow/logs,$tokenizer:/ragflow/deps/cl100k_base.tiktoken:ro"
+  local_binds="/usr:/burst-host-usr:ro,$dataframe_python:$dataframe_python:ro"
+  local_binds+=",$dataframe_api:/ragflow/bin/ragflow_server:ro,$dataframe_bridge:/burst-analysis/bridge.py:ro"
+  local_binds+=",$dataframe_input:/burst-analysis/input:ro,$dataframe_venv:/burst-analysis/venv:ro"
+  start api env "SINGULARITYENV_BURSTING_DATAFRAME_CANVAS_ID=$dataframe_canvas_id" \
+    singularity exec --pwd /ragflow -B "$app_binds,$local_binds" \
+    "$images/ragflow-v1.0.0.sif" /ragflow/bin/ragflow_server --api
+else
+  start api "${app[@]}" /ragflow/bin/ragflow_server --api
+fi
 start ingestor "${app[@]}" /ragflow/bin/ragflow_server --ingestor
 
 prefix=/rnode/$host/8080
@@ -280,7 +313,7 @@ ragflow_ready() {
 }
 wait_for RAGFlow ragflow_ready
 printf 'RAGFlow is ready: https://ood.burst.hpc.nyu.edu%s/login\n' "$prefix"
-printf 'Model API on the worker: http://127.0.0.1:11434\n'
+printf 'Ollama base URL for RAGFlow: %s\n' "$ollama_base_url"
 printf 'Leave this terminal running. Press Ctrl+C to stop the services.\n'
 
 wait -n "${service_pids[@]}" || fail "A service exited. See $log_dir."

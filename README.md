@@ -15,7 +15,7 @@ Possible later extensions include regression, hypothesis testing, and preprocess
 
 ## Current status
 
-RAGFlow has been downloaded to NYU HPC Bursting, and the Slurm submission dry run passed on the `n2c48m24` CPU partition. The deployment scripts and a small retrieval test fixture are in this repository. The next milestone is to verify the RAGFlow retrieval demo end to end. The dataframe agent, isolated Python analysis, and benchmark are planned.
+RAGFlow runs on the `n2c48m24` CPU partition on NYU HPC Bursting. An end-to-end test on the project proposal verified document ingestion, retrieval, and cited chat answers. A Workflow draft can retrieve methodology and plan two pilot analyses. The Python runner was tested separately on Bursting. Automatic Workflow execution, the isolated interpreter for generated Python, and the benchmark are planned.
 
 ## Run the retrieval prototype on NYU Bursting
 
@@ -40,9 +40,54 @@ Use `~/3033_proj` as the course project directory on Bursting. It contains the l
    ```
 
    Open the OnDemand URL printed after the health check passes and keep the terminal running. Pass the staging directory as the first argument if you use a different path. If the URL shows **403 Forbidden** after the health check passes, check `web.log` in the printed startup log directory. An `access forbidden by rule` message identifies the proxy address that Nginx rejected. The launcher allows both verified NYU OnDemand proxies. Use `RAGFLOW_OOD_PROXY_IP` to override the list if NYU changes the proxy and you have verified its address.
-4. If either model is missing, run the `serve-models.sh pull` command printed by the launcher in a second terminal on the same worker. Registry access is needed for the download unless the weights are already staged. Run `python3 ~/3033_proj/check-models.py` from that worker to check the chat and embedding endpoints independently.
-5. In RAGFlow, add the Ollama provider at `http://127.0.0.1:11434`. Select `llama3.2:3b` for chat and `bge-m3:latest` for embeddings. Create a dataset named `Marigold Archive`, upload [the demo document](demo-knowledge.txt), and wait for parsing to finish. Create a chat assistant using that dataset and enable citations if the UI offers the option.
+
+   Ollama listens on `127.0.0.1:11434` by default. To use a different port, run `OLLAMA_PORT=11435 bash start-ragflow-burst.sh`.
+4. If either model is missing, run the `serve-models.sh pull` command printed by the launcher in a second terminal on the same worker. Registry access is needed for the download unless the weights are already staged. Run `python3 ~/3033_proj/check-models.py` from that worker to check the chat and embedding endpoints independently. For a custom port, pass `--base-url` with the printed Ollama URL.
+5. In RAGFlow, open **User settings → Model providers → Ollama** and enter the **Ollama base URL** printed by the launcher. Select `llama3.2:3b` for chat and `bge-m3:latest` for embeddings. Create a dataset named `Marigold Archive`, upload [the demo document](demo-knowledge.txt), and enable **Parse on creation** before saving. If you already uploaded with that option off, select the document and click **Run**. Wait for parsing to succeed and check that the file has chunks. Create a chat assistant using that dataset and enable **Show citations**.
 6. Ask “When does the Marigold Archive open on Tuesdays?” Expect **10:15 a.m.** with a citation to the guide. Then ask “How much is admission?” Expect the assistant to say the guide lacks that information.
+
+## Run the Python bridge on Bursting
+
+The Agent node in RAGFlow retrieves the methodology, writes Python, and interprets the tool output. [bursting_python_bridge.py](bursting_python_bridge.py) runs that Python on the active worker. Stage CSVs in a dedicated scratch directory and refer to them by filename. Use a separate terminal from the RAGFlow launcher.
+
+```bash
+cd ~/3033_proj-burst
+runner_env="/scratch/$USER/ragflow-burst/dataframe-venv"
+csv_dir="/scratch/$USER/ragflow-burst/analysis-inputs"
+install -d -m 700 "$csv_dir"
+python3 -m venv "$runner_env"
+"$runner_env/bin/python" -m pip install --no-cache-dir numpy==2.0.2 pandas==2.3.3
+cp manufacturing.csv "$csv_dir/"
+python3 bursting_python_bridge.py --data-dir "$csv_dir" --python-env "$runner_env" --inspect manufacturing.csv
+printf '%s\n' 'print(df.describe(include="all").to_string())' |
+  python3 bursting_python_bridge.py --data-dir "$csv_dir" --python-env "$runner_env" --run manufacturing.csv
+```
+
+Each call starts a fresh sandbox with a read-only copy of the selected CSV, `df` and `pd`. It returns stdout, stderr, and the execution status. The worker needs Bubblewrap, libseccomp, and `prlimit`. Availability of statistical libraries depends on the worker's Python environment.
+
+## Enable dataframe tools in the RAGFlow workflow
+
+Build the patched Linux amd64 server once and reuse it across Bursting sessions. Set `ragflow_source` to the absolute path of a clean RAGFlow v1.0.0 source tree. Use the upstream build toolchain, which is available in the `infiniflow/github_action_runner` image. [RAGFlow v1.0.0 build](https://github.com/infiniflow/ragflow/blob/v1.0.0/Dockerfile)
+
+```bash
+python3 ragflow-local/install.py "$ragflow_source"
+(
+  cd "$ragflow_source"
+  bash build.sh --cpp
+  bash build.sh --go
+)
+install -D -m 700 "$ragflow_source/bin/ragflow_server" \
+  "/scratch/$USER/ragflow-burst/local-tools/bin/ragflow_server"
+```
+
+On Bursting, set `RAGFLOW_DATAFRAME_CANVAS_ID` to the workflow ID in the URL, then launch the app. The tools are available to the workflow owner when running the selected draft.
+
+```bash
+export RAGFLOW_DATAFRAME_CANVAS_ID=your_32_character_workflow_id
+bash start-ragflow-burst.sh
+```
+
+Open **Agent → Workflow → dataframe agent → Run**. The model receives `list_csvs`, `inspect_csv`, and `run_python` from the patched API at runtime. The API sends JSON arguments to the bridge over standard input and feeds the result back into the Agent loop. In this draft, **Show citations** is off because the citation rewrite replaced values computed from the CSV. The Agent instructions ask for the names of any sources used for methodology.
 
 ## Planned evaluation
 
