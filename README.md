@@ -82,6 +82,26 @@ bash start-ragflow-burst.sh
 
 Open **Agent → Workflow → dataframe agent → Run**. The model receives `list_csvs`, `inspect_csv`, and `run_python` from the patched API at runtime. The API sends JSON arguments to the bridge over standard input and feeds the result back into the Agent loop. In this draft, **Show citations** is off because the citation rewrite replaced values computed from the CSV. The Agent instructions ask for the names of any sources used for methodology.
 
+## Validate a candidate build end to end
+
+Run [`validate-ragflow-e2e.py`](validate-ragflow-e2e.py) on the candidate worker before upgrading the Bursting deployment. Use an isolated deployment with its own database, index, and object storage. Build the API, UI, and ingestor together from a clean `main` checkout and confirm the candidate dashboard opens. The version endpoint must report the commit in the image's `VERSION` stamp, which the [RAGFlow Dockerfile](https://github.com/ies2039-oss/3033_proj/blob/main/Dockerfile) generates from Git. The existing v1.0.0 launcher starts the current deployment.
+
+1. In the candidate UI, configure a working embedding provider and a chat model that supports tool calls. Create a private test dataset with the General parser. Create a draft workflow connected as **Begin → Retrieval → Agent → Message**. Set Retrieval to search the test dataset using the user query. Give Agent both the user query and Retrieval's formatted output. Configure Message to display the Agent's content. For this test leave citation rewriting off so the workflow can return the exact source filename.
+2. Launch the candidate with `RAGFLOW_DATAFRAME_CANVAS_ID` set to that draft ID and `RAGFLOW_DATAFRAME_RUNNER=/burst-analysis/run-tool` in the API environment. Use the same read-only runner, bridge, CSV and Python mounts as in the dataframe section of [the launcher](start-ragflow-burst.sh). Prepare a dedicated writable directory on the host for the candidate's CSV bind mount.
+3. Run the validator in a terminal on the candidate worker. When prompted, paste the **Authorization** header from a signed-in request in the candidate UI's Network panel. Use the same account that owns the draft. The prompt hides the value. For automation, supply it through `RAGFLOW_E2E_AUTHORIZATION`.
+
+   ```bash
+   cd ~/3033_proj-burst
+   python3 validate-ragflow-e2e.py \
+     --base-url http://127.0.0.1:8080 \
+     --commit "$(git -C "$ragflow_source" rev-parse HEAD)" \
+     --dataset-id "$validation_dataset_id" \
+     --canvas-id "$validation_canvas_id" \
+     --csv-dir "$validation_csv_dir"
+   ```
+
+The validator verifies the candidate revision and dependency health, uploads a new synthetic methods document, queues parsing, waits for indexed text, and opens a fresh draft run. It requires the retrieval event to contain the uploaded document, the recorded Python tool output to match an independently computed score, and the final answer to report both the score and the source filename. It exits nonzero on a failed check. It removes its temporary CSV after the run and leaves the synthetic document and workflow session in the validation deployment for inspection.
+
 ## Planned evaluation
 
 Use roughly 20 tasks with independently checked reference implementations. Give each configuration the same CSV and initial request.

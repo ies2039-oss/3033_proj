@@ -24,9 +24,11 @@
   bash -n run-dataframe-tool.sh
   bash start-ragflow-burst.sh --help
   python3 check-models.py --help
+  python3 validate-ragflow-e2e.py --help
   ```
 
 - Run deployment checks inside a Bursting compute allocation. Start the launcher, wait for its health check, and run `python3 check-models.py` on the same worker. When testing retrieval, follow the [README smoke test](README.md#run-the-retrieval-prototype-on-nyu-bursting) for document parsing, the cited answer, and the question with no answer in the guide. Report which checks you actually ran.
+- For app upgrades, run the [candidate validation](README.md#validate-a-candidate-build-end-to-end) from the candidate worker. `python3 -m unittest discover -s tests` checks the validator with a temporary loopback HTTP server.
 
 ## Coding conventions
 
