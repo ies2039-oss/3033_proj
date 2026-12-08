@@ -217,6 +217,10 @@ func runEinoReActAgent(ctx context.Context, p AgentParam) (*schema.Message, erro
 	// the final model response, so max_rounds=1 can complete a tool call and
 	// produce its answer instead of failing with "exceeds max steps".
 	maxSteps := p.MaxRounds*2 + 1
+	// The editor defaults to one round and hides the budget for runtime tools.
+	if dataframeWorkflowEnabled(ctx) {
+		maxSteps = max(p.MaxRounds, 5)*2 + 1
+	}
 	contextLength := chat.EffectiveContextLength(p.contextLength)
 	outputTokens := min(1024, contextLength/4)
 	if p.MaxTokens != nil && *p.MaxTokens > 0 {
@@ -1121,6 +1125,7 @@ func buildAgentTools(ctx context.Context, p AgentParam) ([]einotool.BaseTool, er
 		return nil, err
 	}
 	tools = append(tools, mcpTools...)
+	tools = append(tools, dataframeTools(ctx)...)
 	toolNames := make(map[string]struct{}, len(tools)+len(p.SubAgents))
 	for _, tool := range tools {
 		info, err := tool.Info(ctx)

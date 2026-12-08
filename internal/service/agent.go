@@ -2047,6 +2047,9 @@ func (s *AgentService) RunAgent(ctx context.Context, canvasID, sessionID, versio
 		eventVersion = version
 	)
 	channelRun, _ := ctx.Value(channelAgentRunContextKey{}).(bool)
+	if version == "" && !channelRun && ctx.Value(webhookPayloadKey{}) == nil {
+		runCtx = component.WithDataframeWorkflow(runCtx, canvasID, userID, canvasRow.UserID)
+	}
 	refreshSessionDSL := channelRun && version == ""
 	paused := s.runner != nil && s.runner.Peek(canvasID, sessionID)
 	var resumeInterruptID string
