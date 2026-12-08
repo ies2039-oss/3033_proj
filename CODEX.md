@@ -8,6 +8,7 @@
 
 ## Stack and architecture
 
+- Keep RAGFlow application changes on GitHub `main`. Keep the NYU runtime, launcher, and Python bridge on `codex/nyu-bursting`, checked out at `~/3033_proj-burst`.
 - Run the current prototype on a single NYU HPC Bursting Slurm worker. Use the upstream RAGFlow v1.0.0 UI, API, and ingestion worker in SingularityCE containers.
 - Use `start-ragflow-burst.sh` to bring up Ollama, MySQL, Elasticsearch, Silo object storage, Kvrocks, NATS, and RAGFlow. Keep web access through NYU OnDemand. Keep service traffic on loopback wherever the implementation supports it.
 - Use `serve-models.sh` for Ollama startup or model downloads and `check-models.py` for HTTP smoke tests. Ollama listens on `127.0.0.1` with `OLLAMA_PORT` defaulting to `11434`. Register the printed URL in RAGFlow’s Model providers settings with `llama3.2:3b` for chat and `bge-m3:latest` for embeddings unless a task changes the stack.
@@ -20,6 +21,7 @@
   ```bash
   bash -n start-ragflow-burst.sh
   bash -n serve-models.sh
+  bash -n run-dataframe-tool.sh
   bash start-ragflow-burst.sh --help
   python3 check-models.py --help
   ```

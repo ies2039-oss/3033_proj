@@ -15,34 +15,34 @@ Possible later extensions include regression, hypothesis testing, and preprocess
 
 ## Current status
 
-RAGFlow runs on the `n2c48m24` CPU partition on NYU HPC Bursting. An end-to-end test on the project proposal verified document ingestion, retrieval, and cited chat answers. A Workflow draft can retrieve methodology and plan two pilot analyses. The Python runner was tested separately on Bursting. Automatic Workflow execution, the isolated interpreter for generated Python, and the benchmark are planned.
+RAGFlow runs on the `n2c48m24` CPU partition on NYU HPC Bursting. An end-to-end test on the project proposal verified document ingestion, retrieval, and cited chat answers. The dataframe workflow retrieved methodology and ran two pilot analyses through the isolated Python bridge on Bursting. The broader benchmark is planned.
 
 ## Run the retrieval prototype on NYU Bursting
 
 You need access to NYU HPC Bursting and its OnDemand Jupyter service. The launcher uses Bash, SingularityCE, and Python 3 on the allocated Linux worker.
 
-Use `~/3033_proj` as the course project directory on Bursting. It contains the launch scripts, model checker, and demo document. The upstream RAGFlow source checkout, if present, is in `/scratch/$USER/ragflow`. The launcher uses `/scratch/$USER/ragflow-burst` for container images, model weights, and persistent app state.
+Use `~/3033_proj-burst` as the course project directory on Bursting. It contains the launch scripts, model checker, and demo document. The [`main` branch](https://github.com/ies2039-oss/3033_proj/tree/main) holds RAGFlow application source. Keep that checkout separate from this deployment directory. The launcher uses `/scratch/$USER/ragflow-burst` for container images, model weights, and persistent app state.
 
 1. In a Bursting terminal, clone the course project into your home directory:
 
    ```bash
    git clone --single-branch --branch codex/nyu-bursting \
-     https://github.com/ies2039-oss/3033_proj.git ~/3033_proj
+     https://github.com/ies2039-oss/3033_proj.git ~/3033_proj-burst
    ```
 
-   If GitHub access is unavailable from Bursting, create `~/3033_proj` and use JupyterLab to upload `start-ragflow-burst.sh` and `serve-models.sh` from your local checkout. Keep the two scripts side by side. Copy `check-models.py` there for the optional model checks, and keep `demo-knowledge.txt` available to upload in the UI.
+   If GitHub access is unavailable from Bursting, create `~/3033_proj-burst` and use JupyterLab to upload `start-ragflow-burst.sh` and `serve-models.sh` from your local checkout. Keep the two scripts side by side. Copy `check-models.py` there for the optional model checks, and keep `demo-knowledge.txt` available to upload in the UI.
 2. Stage the container images in `/scratch/$USER/ragflow-burst/images`. The launcher expects `ragflow-v1.0.0.sif`, `mysql.sif`, `search.sif` (Elasticsearch), `silo.sif`, `kvrocks.sif`, `nats.sif`, and `ollama.sif`. If you are using the existing staged deployment, reuse its images and model cache. See the [RAGFlow v1.0.0 documentation](https://ragflow.io/docs/v1.0.0/) and [NYU container guide](https://services.rt.nyu.edu/docs/hpc/containers/intro/) for staging components on a fresh account.
 3. In Bursting OnDemand, start a Jupyter allocation on `n2c48m24` with `--cpus-per-task=4 --mem=20G`. Open a terminal on that worker and run:
 
    ```bash
-   cd ~/3033_proj
+   cd ~/3033_proj-burst
    bash start-ragflow-burst.sh
    ```
 
    Open the OnDemand URL printed after the health check passes and keep the terminal running. Pass the staging directory as the first argument if you use a different path. If the URL shows **403 Forbidden** after the health check passes, check `web.log` in the printed startup log directory. An `access forbidden by rule` message identifies the proxy address that Nginx rejected. The launcher allows both verified NYU OnDemand proxies. Use `RAGFLOW_OOD_PROXY_IP` to override the list if NYU changes the proxy and you have verified its address.
 
    Ollama listens on `127.0.0.1:11434` by default. To use a different port, run `OLLAMA_PORT=11435 bash start-ragflow-burst.sh`.
-4. If either model is missing, run the `serve-models.sh pull` command printed by the launcher in a second terminal on the same worker. Registry access is needed for the download unless the weights are already staged. Run `python3 ~/3033_proj/check-models.py` from that worker to check the chat and embedding endpoints independently. For a custom port, pass `--base-url` with the printed Ollama URL.
+4. If either model is missing, run the `serve-models.sh pull` command printed by the launcher in a second terminal on the same worker. Registry access is needed for the download unless the weights are already staged. Run `python3 ~/3033_proj-burst/check-models.py` from that worker to check the chat and embedding endpoints independently. For a custom port, pass `--base-url` with the printed Ollama URL.
 5. In RAGFlow, open **User settings → Model providers → Ollama** and enter the **Ollama base URL** printed by the launcher. Select `llama3.2:3b` for chat and `bge-m3:latest` for embeddings. Create a dataset named `Marigold Archive`, upload [the demo document](demo-knowledge.txt), and enable **Parse on creation** before saving. If you already uploaded with that option off, select the document and click **Run**. Wait for parsing to succeed and check that the file has chunks. Create a chat assistant using that dataset and enable **Show citations**.
 6. Ask “When does the Marigold Archive open on Tuesdays?” Expect **10:15 a.m.** with a citation to the guide. Then ask “How much is admission?” Expect the assistant to say the guide lacks that information.
 
@@ -55,7 +55,7 @@ cd ~/3033_proj-burst
 runner_env="/scratch/$USER/ragflow-burst/dataframe-venv"
 csv_dir="/scratch/$USER/ragflow-burst/analysis-inputs"
 install -d -m 700 "$csv_dir"
-python3 -m venv "$runner_env"
+/share/apps/pyenv/py3.9/bin/python3.9 -m venv "$runner_env"
 "$runner_env/bin/python" -m pip install --no-cache-dir numpy==2.0.2 pandas==2.3.3
 cp manufacturing.csv "$csv_dir/"
 python3 bursting_python_bridge.py --data-dir "$csv_dir" --python-env "$runner_env" --inspect manufacturing.csv
@@ -67,18 +67,11 @@ Each call starts a fresh sandbox with a read-only copy of the selected CSV, `df`
 
 ## Enable dataframe tools in the RAGFlow workflow
 
-Build the patched Linux amd64 server once and reuse it across Bursting sessions. Set `ragflow_source` to the absolute path of a clean RAGFlow v1.0.0 source tree. Use the upstream build toolchain, which is available in the `infiniflow/github_action_runner` image. [RAGFlow v1.0.0 build](https://github.com/infiniflow/ragflow/blob/v1.0.0/Dockerfile)
+The RAGFlow workflow hooks and tool definitions live on [`main`](https://github.com/ies2039-oss/3033_proj/tree/main/internal/agent/component). This branch provides the executable runner, the Python bridge and the Singularity mounts. The server passes the tool name as an argument, sends JSON on standard input and reads JSON from standard output.
 
-```bash
-python3 ragflow-local/install.py "$ragflow_source"
-(
-  cd "$ragflow_source"
-  bash build.sh --cpp
-  bash build.sh --go
-)
-install -D -m 700 "$ragflow_source/bin/ragflow_server" \
-  "/scratch/$USER/ragflow-burst/local-tools/bin/ragflow_server"
-```
+The current launcher uses the tested RAGFlow v1.0.0 image and the patched API binary at `/scratch/$USER/ragflow-burst/local-tools/bin/ragflow_server`. Reuse that binary for the existing deployment. If it needs rebuilding, check out deployment commit `afb6d9d16` in a separate worktree and follow its [v1.0.0 build instructions](https://github.com/ies2039-oss/3033_proj/blob/afb6d9d163835aca4510e653f28acdf50cff1af0/README.md#enable-dataframe-tools-in-the-ragflow-workflow).
+
+Build a newer revision from `main` with the [application's build instructions](https://github.com/ies2039-oss/3033_proj/blob/main/AGENTS.md#go-backend). Validate the matching API, UI, ingestor and database migration together in a separate deployment before upgrading the running stack.
 
 On Bursting, set `RAGFLOW_DATAFRAME_CANVAS_ID` to the workflow ID in the URL, then launch the app. The tools are available to the workflow owner when running the selected draft.
 

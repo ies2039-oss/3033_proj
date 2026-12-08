@@ -55,9 +55,10 @@ if [[ -n $dataframe_canvas_id ]]; then
   dataframe_input=$base/analysis-inputs
   dataframe_venv=$base/dataframe-venv
   dataframe_bridge=$script_dir/bursting_python_bridge.py
+  dataframe_runner=$script_dir/run-dataframe-tool.sh
   dataframe_python=/share/apps/pyenv/py3.9
-  [[ -x $dataframe_api && -r $dataframe_bridge && -d $dataframe_input && -x $dataframe_venv/bin/python ]] || \
-    fail 'Local dataframe tools are missing their built API, bridge, input directory, or Python environment. See README.md.'
+  [[ -x $dataframe_api && -r $dataframe_bridge && -x $dataframe_runner && -d $dataframe_input && -x $dataframe_venv/bin/python ]] || \
+    fail 'Local dataframe tools are missing their built API, runner, bridge, input directory, or Python environment. See README.md.'
   [[ -x $dataframe_python/bin/python3.9 && -x /usr/bin/bwrap ]] || \
     fail 'Local dataframe tools require Bursting Python 3.9 and Bubblewrap.'
 fi
@@ -191,8 +192,11 @@ if [[ -n $dataframe_canvas_id ]]; then
   app_binds="$state/appconf:/ragflow/conf,$state/applogs:/ragflow/logs,$tokenizer:/ragflow/deps/cl100k_base.tiktoken:ro"
   local_binds="/usr:/burst-host-usr:ro,$dataframe_python:$dataframe_python:ro"
   local_binds+=",$dataframe_api:/ragflow/bin/ragflow_server:ro,$dataframe_bridge:/burst-analysis/bridge.py:ro"
+  local_binds+=",$dataframe_runner:/burst-analysis/run-tool:ro"
   local_binds+=",$dataframe_input:/burst-analysis/input:ro,$dataframe_venv:/burst-analysis/venv:ro"
   start api env "SINGULARITYENV_BURSTING_DATAFRAME_CANVAS_ID=$dataframe_canvas_id" \
+    "SINGULARITYENV_RAGFLOW_DATAFRAME_CANVAS_ID=$dataframe_canvas_id" \
+    SINGULARITYENV_RAGFLOW_DATAFRAME_RUNNER=/burst-analysis/run-tool \
     singularity exec --pwd /ragflow -B "$app_binds,$local_binds" \
     "$images/ragflow-v1.0.0.sif" /ragflow/bin/ragflow_server --api
 else
