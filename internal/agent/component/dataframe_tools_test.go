@@ -1,11 +1,21 @@
 package component
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/json"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
+
+	"github.com/cloudwego/eino/schema"
+
+	"ragflow/internal/storage"
 )
 
 func TestDataframeToolsRequireConfiguredCanvasOwner(t *testing.T) {
@@ -70,5 +80,65 @@ fi
 	result, err = tool.InvokableRun(context.Background(), `{}`)
 	if err != nil || result != `{"ok":false,"error":"unexpected request"}` {
 		t.Fatalf("bridge error returned %q, %v", result, err)
+	}
+}
+
+func TestDataframePlotResultPublishesOnlyValidPNG(t *testing.T) {
+	factory := storage.GetStorageFactory()
+	previous := factory.GetStorage()
+	files := storage.NewMemoryStorage()
+	factory.SetStorage(files)
+	t.Cleanup(func() { factory.SetStorage(previous) })
+	var pngBytes bytes.Buffer
+	if err := png.Encode(&pngBytes, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name  string
+		image []byte
+		valid bool
+	}{
+		{"valid plot", pngBytes.Bytes(), true},
+		{"truncated PNG", pngBytes.Bytes()[:30], false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			encoded := base64.StdEncoding.EncodeToString(tc.image)
+			response, err := dataframePlotResult(ctx, []byte(`{"ok":true,"stdout":"330","plot_png_base64":"`+encoded+`"}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var result struct {
+				Stdout    string `json:"stdout"`
+				PlotError string `json:"plot_error"`
+				Artifacts []struct {
+					URL string `json:"url"`
+				} `json:"_ARTIFACTS"`
+			}
+			if err := json.Unmarshal([]byte(response), &result); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(response, encoded) || result.Stdout != "330" {
+				t.Fatalf("unexpected model-visible result: %s", response)
+			}
+			if !tc.valid {
+				if result.PlotError == "" || len(result.Artifacts) != 0 {
+					t.Fatalf("invalid plot was not rejected: %s", response)
+				}
+				return
+			}
+			if result.PlotError != "" || len(result.Artifacts) != 1 {
+				t.Fatalf("plot was not attached: %s", response)
+			}
+			entries := extractArtifactsFromToolMessage(&schema.Message{Role: schema.Tool, Content: response})
+			if !strings.Contains(formatArtifactMarkdown(entries, ""), "![dataframe-plot.png]") {
+				t.Fatalf("plot was not formatted for the chat: %s", response)
+			}
+			key := strings.SplitN(filepath.Base(result.Artifacts[0].URL), "?", 2)[0]
+			stored, err := files.Get(ctx, codeExecArtifactBucket(), key)
+			if err != nil || !bytes.Equal(stored, tc.image) {
+				t.Fatalf("wrong stored image: %v", err)
+			}
+		})
 	}
 }
