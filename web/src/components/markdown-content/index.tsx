@@ -64,7 +64,7 @@ import {
 } from '../ui/hover-card';
 import styles from './index.module.less';
 import { sanitizeHtmlWithImagesAsText } from '@/utils/dom-util';
-import { SafeImg } from '@/components/safe-img';
+import { MarkdownImage } from '@/components/markdown-artifact';
 
 const getChunkIndex = (match: string) => parseCitationIndex(match);
 const ReferenceMarkerReg = /(\[(?:ID:)?[0-9\u0660-\u0669\u06F0-\u06F9]+\])/g;
@@ -386,10 +386,21 @@ const MarkdownContent = ({
         p: MarkdownParagraph,
         'custom-typography': ({ children }: { children: string }) =>
           renderReference(children),
-        img: SafeImg,
+        img: ({
+          src,
+          alt,
+          title,
+        }: React.ComponentProps<typeof MarkdownImage>) => (
+          <MarkdownImage
+            src={src}
+            alt={alt}
+            title={title}
+            streaming={loading}
+          />
+        ),
         code: MarkdownCode,
       }) as any,
-    [renderReference],
+    [loading, renderReference],
   );
 
   return (

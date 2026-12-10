@@ -47,6 +47,13 @@ jest.mock('react-markdown', () => ({
   __esModule: true,
   default: ({ children, components }: any) => {
     const ReactLib = jest.requireActual('react');
+    const imageMatch = String(children).match(/^!\[([^\]]+)\]\(([^)]+)\)$/);
+    if (imageMatch) {
+      return ReactLib.createElement(components.img, {
+        alt: imageMatch[1],
+        src: imageMatch[2],
+      });
+    }
     const linkMatch = String(children).match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (linkMatch) {
       const Anchor = components.a;
@@ -260,5 +267,40 @@ describe('MarkdownContent citations', () => {
     );
     expect(request).toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it('renders a chart from the authenticated request as an inline image', async () => {
+    const request = jest.requireMock('@/utils/request').default as jest.Mock;
+    const artifactPath = '/api/v1/documents/artifact/chart.png?session_id=test';
+    const blobUrl = 'blob:local-chart';
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = jest.fn().mockReturnValue(blobUrl);
+    URL.revokeObjectURL = jest.fn();
+    request.mockClear().mockResolvedValue({
+      data: new Blob(['chart'], { type: 'image/png' }),
+      response: { ok: true },
+    });
+
+    try {
+      const content = '![Plot](' + artifactPath + ')';
+      const { rerender, unmount } = render(
+        <MarkdownContent content={content} loading={true} />,
+      );
+      expect(request).not.toHaveBeenCalled();
+      expect(screen.queryByRole('img', { name: 'Plot' })).toBeNull();
+      rerender(<MarkdownContent content={content} loading={false} />);
+      const image = await screen.findByRole('img', { name: 'Plot' });
+      expect(image.getAttribute('src')).toBe(blobUrl);
+      expect(request).toHaveBeenCalledWith(artifactPath, {
+        method: 'GET',
+        responseType: 'blob',
+      });
+      unmount();
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith(blobUrl);
+    } finally {
+      URL.createObjectURL = originalCreate;
+      URL.revokeObjectURL = originalRevoke;
+    }
   });
 });

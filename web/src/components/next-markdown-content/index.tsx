@@ -16,7 +16,11 @@
 
 import Image, { AuthenticatedImg } from '@/components/image';
 import SvgIcon from '@/components/svg-icon';
-import { SafeImg } from '@/components/safe-img';
+import {
+  ArtifactLink,
+  isArtifactUrl,
+  MarkdownImage,
+} from '@/components/markdown-artifact';
 import {
   MarkdownRemarkPlugins,
   MarkdownRemarkPluginsLite,
@@ -24,10 +28,8 @@ import {
 import { IReferenceChunk, IReferenceObject } from '@/interfaces/database/chat';
 import { getExtension } from '@/utils/document-util';
 import { supportsSourceLocate } from '@/utils/source-locate';
-import { downloadFileFromBlob } from '@/utils/file-util';
-import request from '@/utils/request';
 import DOMPurify from 'dompurify';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo } from 'react';
 import Markdown, { defaultUrlTransform } from 'react-markdown';
 import SyntaxHighlighter from 'react-syntax-highlighter';
 import rehypeKatex from 'rehype-katex';
@@ -73,133 +75,10 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from '../ui/hover-card';
-import message from '../ui/message';
 import styles from './index.module.less';
 
 const getChunkKey = (match: string) => parseCitationIndex(match);
 
-const isArtifactUrl = (url?: string) =>
-  Boolean(url && url.includes('/api/v1/documents/artifact/'));
-
-const fetchArtifactResponse = (url: string) =>
-  request(url, {
-    method: 'GET',
-    responseType: 'blob',
-  });
-
-const fetchArtifactBlob = async (url: string): Promise<Blob> =>
-  (await fetchArtifactResponse(url)).data as Blob;
-
-const getArtifactName = (url?: string, fallback?: string) =>
-  fallback || url?.split('/').pop()?.split('?')[0] || 'artifact';
-
-/** Downloads attachment responses and previews other artifact blobs. */
-function ArtifactLink({
-  href,
-  className,
-  children,
-}: {
-  href: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  const handleClick = useCallback(
-    async (e: React.MouseEvent<HTMLAnchorElement>) => {
-      e.preventDefault();
-      try {
-        const response = await fetchArtifactResponse(href);
-        const blob = response.data as Blob;
-        const contentDisposition = response.response.headers.get(
-          'content-disposition',
-        );
-        if (
-          typeof contentDisposition === 'string' &&
-          /^\s*attachment(?:;|$)/i.test(contentDisposition)
-        ) {
-          downloadFileFromBlob(blob, getArtifactName(href));
-          return;
-        }
-
-        const objectUrl = URL.createObjectURL(blob);
-        window.open(objectUrl, '_blank', 'noopener,noreferrer');
-        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60 * 1000);
-      } catch {
-        message.error('Failed to open artifact');
-      }
-    },
-    [href],
-  );
-
-  return (
-    <a href={href} className={className} onClick={handleClick}>
-      {children}
-    </a>
-  );
-}
-
-function ArtifactImage({
-  src,
-  alt,
-  downloadLabel,
-}: {
-  src: string;
-  alt?: string;
-  downloadLabel: string;
-}) {
-  const [imageSrc, setImageSrc] = useState('');
-
-  useEffect(() => {
-    let objectUrl = '';
-    let active = true;
-
-    const load = async () => {
-      try {
-        const blob = await fetchArtifactBlob(src);
-        objectUrl = URL.createObjectURL(blob);
-        if (active) {
-          setImageSrc(objectUrl);
-        }
-      } catch {
-        message.error('Failed to load artifact image');
-      }
-    };
-
-    load();
-
-    return () => {
-      active = false;
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
-    };
-  }, [alt, src]);
-
-  const handleDownload = useCallback(async () => {
-    try {
-      const blob = await fetchArtifactBlob(src);
-      downloadFileFromBlob(blob, getArtifactName(src, alt));
-    } catch {
-      message.error('Failed to download artifact');
-    }
-  }, [alt, src]);
-
-  return (
-    <span className={styles.artifactImageWrapper}>
-      {imageSrc ? (
-        <img src={imageSrc} alt={alt || ''} className={styles.artifactImage} />
-      ) : (
-        <span className={styles.artifactImage} />
-      )}
-      <button
-        type="button"
-        className={styles.artifactDownload}
-        onClick={handleDownload}
-      >
-        {downloadLabel}
-      </button>
-    </span>
-  );
-}
 // TODO: The display of the table is inconsistent with the display previously placed in the MessageItem.
 function MarkdownContent({
   reference,
@@ -527,18 +406,18 @@ function MarkdownContent({
                 </a>
               );
             },
-            img({ src, alt, title }: any) {
-              if (isArtifactUrl(src)) {
-                return (
-                  <ArtifactImage
-                    src={src}
-                    alt={alt || ''}
-                    downloadLabel={t('common.download')}
-                  />
-                );
-              }
-              return <SafeImg src={src} alt={alt} title={title} />;
-            },
+            img: ({
+              src,
+              alt,
+              title,
+            }: React.ComponentProps<typeof MarkdownImage>) => (
+              <MarkdownImage
+                src={src}
+                alt={alt}
+                title={title}
+                streaming={loading}
+              />
+            ),
             code(props: any) {
               const { children, className, ...rest } = props;
               const restProps = omit(rest, 'node');

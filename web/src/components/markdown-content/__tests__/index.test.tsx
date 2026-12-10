@@ -17,6 +17,9 @@ jest.mock('@/hooks/use-loading-pause', () => ({
   useLoadingPause: () => false,
 }));
 
+jest.mock('@/utils/file-util', () => ({ downloadFileFromBlob: jest.fn() }));
+jest.mock('@/utils/request', () => ({ __esModule: true, default: jest.fn() }));
+
 // Render the highlighter as a plain <pre>: the assertion targets the code
 // string the component hands down, not the highlighting itself.
 jest.mock('react-syntax-highlighter', () => ({
