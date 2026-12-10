@@ -1,6 +1,7 @@
 """Expose isolated pandas execution on a Bursting worker as a local subprocess."""
 
 import argparse
+import base64
 import json
 import os
 import shutil
@@ -14,6 +15,7 @@ from pathlib import Path
 MAX_CSV_BYTES = 64 * 1024 * 1024
 MAX_REQUEST_BYTES = 64 * 1024
 MAX_OUTPUT_BYTES = 16 * 1024
+MAX_PLOT_BYTES = 64 * 1024
 RUN_TIMEOUT_SECONDS = 25
 MAX_TOOL_ARGUMENT_BYTES = 384 * 1024
 
@@ -60,8 +62,11 @@ if sys.argv[1] == "inspect":
         ],
     }))
 else:
+    def save_plot(figure):
+        figure.savefig("/plot.png", format="png", dpi=100)
+
     code = sys.stdin.read()
-    scope = {"df": df, "pd": pd}
+    scope = {"df": df, "pd": pd, "save_plot": save_plot}
     exec(compile(code, "<analysis>", "exec"), scope)
 """
 
@@ -131,17 +136,30 @@ class PythonBridge:
                     raise ValueError("The selected CSV exceeds 64 MiB.")
                 csv_copy.write_bytes(contents)
 
+            plot_path = Path(directory) / "plot.png"
+            plot_mount = []
+            if code is not None:
+                plot_path.touch(mode=0o600)
+                plot_mount = ["--bind", str(plot_path), "/plot.png"]
+                for cached_font_list in (self.python_env / "matplotlib-cache").glob("fontlist-v*.json"):
+                    if cached_font_list.is_file() and not cached_font_list.is_symlink():
+                        plot_mount.extend([
+                            "--ro-bind", str(cached_font_list),
+                            f"/tmp/matplotlib/{cached_font_list.name}",
+                        ])
+
             command = [
                 *self.bwrap, "--unshare-all", "--die-with-parent",
                 "--new-session", "--cap-drop", "ALL", "--clearenv",
                 "--ro-bind", str(self.host_usr), "/usr",
                 "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib",
                 "--symlink", "usr/lib64", "/lib64",
-                "--proc", "/proc", "--dev", "/dev", "--dir", "/tmp",
+                "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
                 *self.base_mount,
                 "--ro-bind", str(self.python_env), "/runtime",
-                "--ro-bind", str(csv_copy), "/input.csv", "--remount-ro", "/",
+                "--ro-bind", str(csv_copy), "/input.csv", *plot_mount, "--remount-ro", "/",
                 "--chdir", "/", "--setenv", "HOME", "/tmp",
+                "--setenv", "MPLBACKEND", "Agg", "--setenv", "MPLCONFIGDIR", "/tmp/matplotlib",
                 "--setenv", "LANG", "C.UTF-8", "--setenv", "OPENBLAS_NUM_THREADS", "1",
                 "--setenv", "OMP_NUM_THREADS", "1",
                 "/usr/bin/prlimit", "--as=2147483648:2147483648", "--cpu=20:20",
@@ -161,13 +179,19 @@ class PythonBridge:
                 stderr.seek(0)
                 output = stdout.read(MAX_OUTPUT_BYTES + 1)
                 errors = stderr.read(MAX_OUTPUT_BYTES + 1)
-            return {
+            result = {
                 "ok": process.returncode == 0,
                 "stdout": output[:MAX_OUTPUT_BYTES].decode(errors="replace"),
                 "stderr": errors[:MAX_OUTPUT_BYTES].decode(errors="replace"),
                 "exit_code": process.returncode,
                 "truncated": max(len(output), len(errors)) > MAX_OUTPUT_BYTES,
             }
+            if code is not None and result["ok"]:
+                with plot_path.open("rb") as plot_file:
+                    plot = plot_file.read(MAX_PLOT_BYTES + 1)
+                if len(plot) <= MAX_PLOT_BYTES and plot.startswith(b"\x89PNG\r\n\x1a\n"):
+                    result["plot_png_base64"] = base64.b64encode(plot).decode("ascii")
+            return result
 
 
 def call_tool(bridge, name, arguments):

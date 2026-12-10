@@ -56,7 +56,9 @@ runner_env="/scratch/$USER/ragflow-burst/dataframe-venv"
 csv_dir="/scratch/$USER/ragflow-burst/analysis-inputs"
 install -d -m 700 "$csv_dir"
 /share/apps/pyenv/py3.9/bin/python3.9 -m venv "$runner_env"
-"$runner_env/bin/python" -m pip install --no-cache-dir numpy==2.0.2 pandas==2.3.3
+"$runner_env/bin/python" -m pip install --no-cache-dir numpy==2.0.2 pandas==2.3.3 matplotlib==3.9.4
+MPLBACKEND=Agg MPLCONFIGDIR="$runner_env/matplotlib-cache" \
+  "$runner_env/bin/python" -c 'import matplotlib.font_manager'
 cp manufacturing.csv "$csv_dir/"
 python3 bursting_python_bridge.py --data-dir "$csv_dir" --python-env "$runner_env" --inspect manufacturing.csv
 printf '%s\n' 'print(df.describe(include="all").to_string())' |
@@ -64,6 +66,8 @@ printf '%s\n' 'print(df.describe(include="all").to_string())' |
 ```
 
 Each call starts a fresh sandbox with a read-only copy of the selected CSV, `df` and `pd`. It returns stdout, stderr, and the execution status. The worker needs Bubblewrap, libseccomp, and `prlimit`. Availability of statistical libraries depends on the worker's Python environment.
+
+For plots, use Matplotlib with `save_plot(fig)` inside `run_python`. The bridge uses the headless Agg backend and mounts the prebuilt font cache read-only so Matplotlib can start with the sandbox's process and thread restrictions. It can return one PNG up to 64 KiB per successful call. Start with a small figure, such as `figsize=(5, 3)`. The plot-enabled RAGFlow API stores the PNG as an authenticated artifact and attaches it to the agent answer. Both the updated bridge and the plot-enabled API are required for inline charts.
 
 ## Enable dataframe tools in the RAGFlow workflow
 
