@@ -22,12 +22,17 @@ import { useTranslation } from 'react-i18next';
 import styles from './next-markdown-content/index.module.less';
 import { SafeImg } from './safe-img';
 
+const basePath = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+const artifactPath = /^\/api\/v1\/documents\/artifact\//;
+
+const withoutBasePath = (url: string) =>
+  basePath && url.startsWith(`${basePath}/`) ? url.slice(basePath.length) : url;
+
 export const isArtifactUrl = (url: unknown): url is string =>
-  typeof url === 'string' && url.startsWith('/api/v1/documents/artifact/');
+  typeof url === 'string' && artifactPath.test(withoutBasePath(url));
 
 const fetchArtifactResponse = async (url: string) => {
-  const basePath = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
-  const result = await request(`${basePath}${url}`, {
+  const result = await request(`${basePath}${withoutBasePath(url)}`, {
     method: 'GET',
     responseType: 'blob',
   });
