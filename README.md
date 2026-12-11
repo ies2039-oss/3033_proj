@@ -77,12 +77,13 @@ The current launcher uses the tested RAGFlow v1.0.0 image and the patched API bi
 
 Build a newer revision from `main` with the [application's build instructions](https://github.com/ies2039-oss/3033_proj/blob/main/AGENTS.md#go-backend). Validate the matching API, UI, ingestor and database migration together in a separate deployment before upgrading the running stack.
 
-On Bursting, set `RAGFLOW_DATAFRAME_CANVAS_ID` to the workflow ID in the URL, then launch the app. The tools are available to the workflow owner when running the selected draft.
+On Bursting, the launcher enables the runner for the project's saved DataFrame Agent by default. Start from the existing staging directory so the app can load the saved workflow, model provider settings, indexed guides, and runner environment.
 
 ```bash
-export RAGFLOW_DATAFRAME_CANVAS_ID=your_32_character_workflow_id
 bash start-ragflow-burst.sh
 ```
+
+For a different workflow, set `RAGFLOW_DATAFRAME_CANVAS_ID` to its ID. Set it to an empty string to start without dataframe tools. On a fresh staging directory, install the runner prerequisites and restore the workflow state before launching. Keep credentials and deployment state on NYU.
 
 Open **Agent → Workflow → dataframe agent → Run**. The model receives `list_csvs`, `inspect_csv`, and `run_python` from the patched API at runtime. The API sends JSON arguments to the bridge over standard input and feeds the result back into the Agent loop. In this draft, **Show citations** is off because the citation rewrite replaced values computed from the CSV. The Agent instructions ask for the names of any sources used for methodology.
 
