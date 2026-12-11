@@ -56,7 +56,7 @@ runner_env="/scratch/$USER/ragflow-burst/dataframe-venv"
 csv_dir="/scratch/$USER/ragflow-burst/analysis-inputs"
 install -d -m 700 "$csv_dir"
 /share/apps/pyenv/py3.9/bin/python3.9 -m venv "$runner_env"
-"$runner_env/bin/python" -m pip install --no-cache-dir numpy==2.0.2 pandas==2.3.3 matplotlib==3.9.4
+"$runner_env/bin/python" -m pip install --no-cache-dir numpy==2.0.2 pandas==2.3.3 matplotlib==3.9.4 scikit-learn==1.6.1
 MPLBACKEND=Agg MPLCONFIGDIR="$runner_env/matplotlib-cache" \
   "$runner_env/bin/python" -c 'import matplotlib.font_manager'
 cp manufacturing.csv "$csv_dir/"
@@ -87,6 +87,8 @@ For a different workflow, set `RAGFLOW_DATAFRAME_CANVAS_ID` to its ID. Set it to
 
 Open **Agent → Workflow → dataframe agent → Run**. The model receives `list_csvs`, `inspect_csv`, and `run_python` from the patched API at runtime. The API sends JSON arguments to the bridge over standard input and feeds the result back into the Agent loop. In this draft, **Show citations** is off because the citation rewrite replaced values computed from the CSV. The Agent instructions ask for the names of any sources used for methodology.
 
+The saved original draft uses eight reflection rounds for Groq. If chat shows a Thought with no answer, check the current run's `api.log` for `tool_use_failed`. The application change in [7568213](https://github.com/ies2039-oss/3033_proj/commit/7568213) makes tool-limit failures visible in chat and applies an eight-round minimum to dataframe workflows. The change takes effect when the staged API binary is rebuilt and validated from that revision or newer.
+
 ## Validate a candidate build end to end
 
 Run [`validate-ragflow-e2e.py`](validate-ragflow-e2e.py) on the candidate worker before upgrading the Bursting deployment. Use an isolated deployment with its own database, index, and object storage. Build the API, UI, and ingestor together from a clean `main` checkout and confirm the candidate dashboard opens. The version endpoint must report the commit in the image's `VERSION` stamp, which the [RAGFlow Dockerfile](https://github.com/ies2039-oss/3033_proj/blob/main/Dockerfile) generates from Git. The existing v1.0.0 launcher starts the current deployment.
@@ -116,6 +118,20 @@ Use roughly 20 tasks with independently checked reference implementations. Give 
 | Dataframe agent | GPT-OSS 120B through Groq and the project’s dataframe/code agent | None |
 | Dataframe agent with RAG | Same model and dataframe/code agent, plus retrieval | Supplied methods folder |
 | ChatGPT baseline | ChatGPT with data analysis and code execution | None |
+
+The existing NYU state contains both dataframe workflows. From `~/3033_proj-burst`, run one of these commands after stopping the previous launcher with Ctrl+C.
+
+```bash
+# With RAG, using the original workflow
+bash start-ragflow-burst.sh
+
+# Without RAG, using DataFrame Agent (No RAG)
+RAGFLOW_DATAFRAME_CANVAS_ID=8f9ac81c78944a76b56c000fd31607f9 bash start-ragflow-burst.sh
+```
+
+The launcher enables Python for one workflow ID per instance. Open the matching workflow and start a fresh chat from its draft. If recreating the copy in another RAGFlow state, export and import the original workflow, remove the Retrieval node and Agent retrieval tool, remove the retrieval placeholder and document instructions, and connect Begin directly to Agent. Substitute the new workflow ID in the command. [RAGFlow workflow import and export](https://ragflow.io/docs/v1.0.0/import_and_export_agents)
+
+Keep the model, classifier inputs, and prompts matched across runs. For the spam and loan demos, stage `spam_mail_classifier.csv` and `loan_approval_dataset.csv` in the same analysis input directory. Check successful Python output and the fitted model settings before scoring an answer. For the RAG condition, also check the retrieved chunks and the exact methods source name.
 
 Score method fidelity, numerical correctness, execution success, and appropriate clarification when information is missing. Use the first two configurations to measure the effect of source access and report differences in model capability when interpreting the ChatGPT comparison.
 
