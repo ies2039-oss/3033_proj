@@ -30,6 +30,10 @@ func TestDeferredAgentStreamFailureText(t *testing.T) {
 	if got := deferredAgentStreamFailureText(fmt.Errorf("invoke: %w", &runtime.DeferredStreamError{Err: errors.New("stream dropped")})); got != "stream dropped" {
 		t.Errorf("underlying stream error returned %q, want its message", got)
 	}
+	groq := &runtime.DeferredStreamError{Err: errors.New(`tool_use_failed: Tool choice is none, but model called a tool; failed_generation: {"name":"run_python"}`)}
+	if got := deferredAgentStreamFailureText(groq); !strings.Contains(got, "tool-call limit") || strings.Contains(got, "failed_generation") {
+		t.Errorf("Groq tool limit should be explained without exposing the rejected request, got %q", got)
+	}
 	if got := deferredAgentStreamFailureText(fmt.Errorf("invoke: %w", &runtime.DeferredStreamError{Err: context.Canceled})); got != "" {
 		t.Errorf("cancellation inside the deferred stream returned %q, want empty", got)
 	}

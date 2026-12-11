@@ -2757,9 +2757,19 @@ func (s *AgentService) buildRunFunc(canvasID string, versionRow *entity.UserCanv
 			}
 			if failureText := deferredAgentStreamFailureText(err); failureText != "" {
 				visibleAnswer := answer
-				if visibleAnswer == "" && !messageEventsEmitted && shouldEmitMessage {
-					emitAgentMessageEvents(emit, failureText, thinking, referencePayload)
-					visibleAnswer = failureText
+				if shouldEmitMessage {
+					if strings.TrimSpace(visibleAnswer) != "" {
+						visibleAnswer += "\n\n" + failureText
+					} else {
+						visibleAnswer = failureText
+					}
+					if messageEventsEmitted {
+						// A reasoning delta also sets messageEventsEmitted. The failure
+						// still needs a visible content event before message_end.
+						emitAgentMessageEvents(emit, "\n\n"+failureText, "", referencePayload)
+					} else {
+						emitAgentMessageEvents(emit, visibleAnswer, thinking, referencePayload)
+					}
 				}
 				if persistErr := s.persistAgentRunSession(ctx, canvasID, sessionID, messageID, userInput, visibleAnswer, thinking, referencePayload, dsl, state, visibleAnswer != ""); persistErr != nil {
 					s.markAgentSessionFailed(ctx2, canvasID, sessionID, "persist session: "+persistErr.Error())
@@ -3396,7 +3406,11 @@ func deferredAgentStreamFailureText(err error) string {
 	if !errors.As(err, &deferred) {
 		return ""
 	}
-	return strings.TrimSpace(deferred.FailureText())
+	text := strings.TrimSpace(deferred.FailureText())
+	if strings.Contains(text, "tool_use_failed") && strings.Contains(text, "Tool choice is none") {
+		return "**ERROR**: The model attempted a tool call when tools were unavailable or the workflow's tool-call limit had been reached. The analysis did not finish."
+	}
+	return text
 }
 
 func canvasInvokeError(err error) error {

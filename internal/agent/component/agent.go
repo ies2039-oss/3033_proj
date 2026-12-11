@@ -219,7 +219,9 @@ func runEinoReActAgent(ctx context.Context, p AgentParam) (*schema.Message, erro
 	maxSteps := p.MaxRounds*2 + 1
 	// The editor defaults to one round and hides the budget for runtime tools.
 	if dataframeWorkflowEnabled(ctx) {
-		maxSteps = max(p.MaxRounds, 5)*2 + 1
+		// Allow discovery, schema inspection, execution, and bounded repairs
+		// before asking the model for a tool-free final answer.
+		maxSteps = max(p.MaxRounds, 8)*2 + 1
 	}
 	contextLength := chat.EffectiveContextLength(p.contextLength)
 	outputTokens := min(1024, contextLength/4)
