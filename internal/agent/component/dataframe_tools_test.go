@@ -20,6 +20,10 @@ import (
 
 func TestDataframeToolsRequireConfiguredCanvasOwner(t *testing.T) {
 	ctx := context.Background()
+	t.Setenv("RAGFLOW_DATAFRAME_CANVAS_IDS", "")
+	if err := os.Unsetenv("RAGFLOW_DATAFRAME_CANVAS_IDS"); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("RAGFLOW_DATAFRAME_RUNNER", "/burst-analysis/run-tool")
 	t.Setenv("RAGFLOW_DATAFRAME_CANVAS_ID", "")
 	if len(dataframeTools(WithDataframeWorkflow(ctx, "selected", "owner", "owner"))) != 0 {
@@ -51,6 +55,32 @@ func TestDataframeToolsRequireConfiguredCanvasOwner(t *testing.T) {
 				t.Fatalf("got %d tools, want %d", got, tc.count)
 			}
 		})
+	}
+}
+
+func TestDataframeWorkflowAllowlist(t *testing.T) {
+	t.Setenv("RAGFLOW_DATAFRAME_RUNNER", "/burst-analysis/run-tool")
+	t.Setenv("RAGFLOW_DATAFRAME_CANVAS_ID", "legacy")
+	t.Setenv("RAGFLOW_DATAFRAME_CANVAS_IDS", "with-rag,without-rag")
+	for _, tc := range []struct {
+		canvas, caller string
+		enabled        bool
+	}{
+		{"with-rag", "owner", true},
+		{"without-rag", "owner", true},
+		{"without-rag", "other", false},
+		{"with", "owner", false},
+		{"legacy", "owner", false},
+		{"", "owner", false},
+	} {
+		ctx := WithDataframeWorkflow(t.Context(), tc.canvas, tc.caller, "owner")
+		if got := dataframeWorkflowEnabled(ctx); got != tc.enabled {
+			t.Errorf("canvas %q, caller %q: enabled = %t, want %t", tc.canvas, tc.caller, got, tc.enabled)
+		}
+	}
+	t.Setenv("RAGFLOW_DATAFRAME_CANVAS_IDS", "")
+	if dataframeWorkflowEnabled(WithDataframeWorkflow(t.Context(), "legacy", "owner", "owner")) {
+		t.Fatal("an empty allowlist must disable the runner even when the legacy variable is set")
 	}
 }
 

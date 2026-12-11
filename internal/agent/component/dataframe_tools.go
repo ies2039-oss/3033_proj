@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,7 +24,12 @@ type dataframeWorkflowKey struct{}
 // caller and loaded the selected canvas. DSL values cannot grant tool access.
 func WithDataframeWorkflow(ctx context.Context, canvasID, callerID, ownerID string) context.Context {
 	runner := os.Getenv("RAGFLOW_DATAFRAME_RUNNER")
-	if callerID != "" && callerID == ownerID && canvasID != "" && canvasID == os.Getenv("RAGFLOW_DATAFRAME_CANVAS_ID") && filepath.IsAbs(runner) {
+	canvasIDs, configured := os.LookupEnv("RAGFLOW_DATAFRAME_CANVAS_IDS")
+	if !configured {
+		canvasIDs = os.Getenv("RAGFLOW_DATAFRAME_CANVAS_ID")
+	}
+	if callerID != "" && callerID == ownerID && canvasID != "" &&
+		slices.Contains(strings.Split(canvasIDs, ","), canvasID) && filepath.IsAbs(runner) {
 		return context.WithValue(ctx, dataframeWorkflowKey{}, runner)
 	}
 	return ctx
