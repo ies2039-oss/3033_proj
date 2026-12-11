@@ -12,8 +12,8 @@ if [[ ${1:-} == --help ]]; then
     'Default staging directory: /scratch/$USER/ragflow-burst' \
     'Put serve-models.sh next to this launcher. Run inside a Bursting allocation.' \
     'Set OLLAMA_PORT to change the local Ollama port (default 11434).' \
-    'Local tools default to the project DataFrame Agent workflow.' \
-    'Set RAGFLOW_DATAFRAME_CANVAS_ID to another workflow ID, or set it empty to disable local tools.' \
+    'Local tools default to both saved project DataFrame Agent workflows.' \
+    'Set RAGFLOW_DATAFRAME_CANVAS_ID for one workflow, or set it empty to disable local tools.' \
     'Set RAGFLOW_OOD_PROXY_IP to override the verified OnDemand proxy allowlist.'
   exit 0
 fi
@@ -50,6 +50,10 @@ for image in ragflow-v1.0.0 mysql search silo kvrocks nats ollama; do
 done
 
 dataframe_canvas_id=${RAGFLOW_DATAFRAME_CANVAS_ID-b3c4c783acc742eca1524476c050059a}
+dataframe_canvas_ids=$dataframe_canvas_id
+if [[ ! ${RAGFLOW_DATAFRAME_CANVAS_ID+x} ]]; then
+  dataframe_canvas_ids+=,8f9ac81c78944a76b56c000fd31607f9
+fi
 if [[ -n $dataframe_canvas_id ]]; then
   [[ $dataframe_canvas_id =~ ^[a-f0-9]{32}$ ]] || fail 'Set a valid RAGFlow workflow ID.'
   dataframe_api=$base/local-tools/bin/ragflow_server
@@ -197,6 +201,7 @@ if [[ -n $dataframe_canvas_id ]]; then
   local_binds+=",$dataframe_input:/burst-analysis/input:ro,$dataframe_venv:/burst-analysis/venv:ro"
   start api env "SINGULARITYENV_BURSTING_DATAFRAME_CANVAS_ID=$dataframe_canvas_id" \
     "SINGULARITYENV_RAGFLOW_DATAFRAME_CANVAS_ID=$dataframe_canvas_id" \
+    "SINGULARITYENV_RAGFLOW_DATAFRAME_CANVAS_IDS=$dataframe_canvas_ids" \
     SINGULARITYENV_RAGFLOW_DATAFRAME_RUNNER=/burst-analysis/run-tool \
     singularity exec --pwd /ragflow -B "$app_binds,$local_binds" \
     "$images/ragflow-v1.0.0.sif" /ragflow/bin/ragflow_server --api

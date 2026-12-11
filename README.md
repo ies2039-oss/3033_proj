@@ -77,13 +77,13 @@ The current launcher uses the tested RAGFlow v1.0.0 image and the patched API bi
 
 Build a newer revision from `main` with the [application's build instructions](https://github.com/ies2039-oss/3033_proj/blob/main/AGENTS.md#go-backend). Validate the matching API, UI, ingestor and database migration together in a separate deployment before upgrading the running stack.
 
-On Bursting, the launcher enables the runner for the project's saved DataFrame Agent by default. Start from the existing staging directory so the app can load the saved workflow, model provider settings, indexed guides, and runner environment.
+On Bursting, the launcher enables the Python runner for the owners of both saved project workflows by default. The staged API must support `RAGFLOW_DATAFRAME_CANVAS_IDS`. Start from the existing staging directory so the app can load the workflows, model provider settings, indexed guides, and runner environment.
 
 ```bash
 bash start-ragflow-burst.sh
 ```
 
-For a different workflow, set `RAGFLOW_DATAFRAME_CANVAS_ID` to its ID. Set it to an empty string to start without dataframe tools. On a fresh staging directory, install the runner prerequisites and restore the workflow state before launching. Keep credentials and deployment state on NYU.
+To enable Python for a single workflow, set `RAGFLOW_DATAFRAME_CANVAS_ID` to its ID. Set it to an empty string to start without dataframe tools. On a fresh staging directory, install the runner prerequisites and restore the workflow state before launching. Keep credentials and deployment state on NYU.
 
 Open **Agent → Workflow → dataframe agent → Run**. The model receives `list_csvs`, `inspect_csv`, and `run_python` from the patched API at runtime. The API sends JSON arguments to the bridge over standard input and feeds the result back into the Agent loop. In this draft, **Show citations** is off because the citation rewrite replaced values computed from the CSV. The Agent instructions ask for the names of any sources used for methodology.
 
@@ -119,17 +119,13 @@ Use roughly 20 tasks with independently checked reference implementations. Give 
 | Dataframe agent with RAG | Same model and dataframe/code agent, plus retrieval | Supplied methods folder |
 | ChatGPT baseline | ChatGPT with data analysis and code execution | None |
 
-The existing NYU state contains both dataframe workflows. From `~/3033_proj-burst`, run one of these commands after stopping the previous launcher with Ctrl+C.
+The existing NYU state contains both dataframe workflows. From `~/3033_proj-burst`, start the default launcher once.
 
 ```bash
-# With RAG, using the original workflow
 bash start-ragflow-burst.sh
-
-# Without RAG, using DataFrame Agent (No RAG)
-RAGFLOW_DATAFRAME_CANVAS_ID=8f9ac81c78944a76b56c000fd31607f9 bash start-ragflow-burst.sh
 ```
 
-The launcher enables Python for one workflow ID per instance. Open the matching workflow and start a fresh chat from its draft. If recreating the copy in another RAGFlow state, export and import the original workflow, remove the Retrieval node and Agent retrieval tool, remove the retrieval placeholder and document instructions, and connect Begin directly to Agent. Substitute the new workflow ID in the command. [RAGFlow workflow import and export](https://ragflow.io/docs/v1.0.0/import_and_export_agents)
+Open **dataframe agent** for the RAG condition or **DataFrame Agent (No RAG)** for the baseline. Both use the same Python runner. If recreating the copy in another RAGFlow state, export and import the original workflow, remove the Retrieval node and Agent retrieval tool, remove the retrieval placeholder and document instructions, and connect Begin directly to Agent. Use the new workflow ID as a launcher override. [RAGFlow workflow import and export](https://ragflow.io/docs/v1.0.0/import_and_export_agents)
 
 Keep the model, classifier inputs, and prompts matched across runs. For the spam and loan demos, stage `spam_mail_classifier.csv` and `loan_approval_dataset.csv` in the same analysis input directory. Check successful Python output and the fitted model settings before scoring an answer. For the RAG condition, also check the retrieved chunks and the exact methods source name.
 
