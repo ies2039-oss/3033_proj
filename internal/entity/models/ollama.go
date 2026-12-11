@@ -23,6 +23,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"net/http"
 	"ragflow/internal/common"
@@ -60,28 +61,73 @@ func (o *OllamaModel) Name() string {
 	return "Ollama"
 }
 
-func buildOllamaRequestBody(cfg *ChatConfig, modelName string, messages []Message, stream bool) map[string]any {
+func buildOllamaRequestBody(cfg *ChatConfig, modelName string, messages []Message, stream bool) (map[string]any, error) {
+	apiMessages, err := buildOllamaMessages(messages)
+	if err != nil {
+		return nil, err
+	}
 	reqBody := buildRequestBody(cfg, modelName, messages, stream)
-	reqBody["messages"] = buildOllamaMessages(messages)
+	reqBody["messages"] = apiMessages
 	if cfg != nil && cfg.Thinking != nil {
 		reqBody["think"] = *cfg.Thinking
 	}
-	return reqBody
+	return reqBody, nil
 }
 
-func buildOllamaMessages(messages []Message) []map[string]any {
+func buildOllamaMessages(messages []Message) ([]map[string]any, error) {
 	apiMessages := buildChatMessages(messages)
+	toolNames := make(map[string]string)
 	for i, message := range messages {
-		content, images, ok := ollamaMultimodalContent(message.Content)
-		if !ok {
-			continue
+		apiMessage := apiMessages[i]
+		if content, images, ok := ollamaMultimodalContent(message.Content); ok {
+			apiMessage["content"] = content
+			if len(images) > 0 {
+				apiMessage["images"] = images
+			}
 		}
-		apiMessages[i]["content"] = content
-		if len(images) > 0 {
-			apiMessages[i]["images"] = images
+		if len(message.ToolCalls) > 0 {
+			calls := make([]map[string]any, 0, len(message.ToolCalls))
+			for _, call := range message.ToolCalls {
+				function, ok := call["function"].(map[string]any)
+				if !ok {
+					return nil, fmt.Errorf("ollama: tool call is missing its function")
+				}
+				// The shared history holds OpenAI-style JSON strings. Ollama's
+				// native endpoint requires a JSON object for arguments.
+				function = maps.Clone(function)
+				switch args := function["arguments"].(type) {
+				case nil:
+					function["arguments"] = json.RawMessage(`{}`)
+				case string:
+					args = strings.TrimSpace(args)
+					if args == "" {
+						args = "{}"
+					}
+					if args[0] != '{' || !json.Valid([]byte(args)) {
+						return nil, fmt.Errorf("ollama: tool arguments must be a JSON object")
+					}
+					function["arguments"] = json.RawMessage(args)
+				}
+				if id, _ := call["id"].(string); id != "" {
+					toolNames[id], _ = function["name"].(string)
+				}
+				call = maps.Clone(call)
+				call["function"] = function
+				calls = append(calls, call)
+			}
+			apiMessage["tool_calls"] = calls
+		}
+		if message.Role == "tool" {
+			name, _ := message.Name.(string)
+			if name == "" {
+				name = toolNames[message.ToolCallID]
+			}
+			if name != "" {
+				apiMessage["tool_name"] = name
+			}
 		}
 	}
-	return apiMessages
+	return apiMessages, nil
 }
 
 func ollamaMultimodalContent(content interface{}) (string, []string, bool) {
@@ -167,7 +213,10 @@ func (o *OllamaModel) ChatWithMessages(ctx context.Context, modelName string, me
 	}
 
 	// Build request body
-	reqBody := buildOllamaRequestBody(chatModelConfig, modelName, messages, false)
+	reqBody, err := buildOllamaRequestBody(chatModelConfig, modelName, messages, false)
+	if err != nil {
+		return nil, err
+	}
 
 	if chatModelConfig != nil {
 		if chatModelConfig.Effort != nil && *chatModelConfig.Effort != "" {
@@ -201,7 +250,10 @@ func (o *OllamaModel) ChatStreamlyWithSender(ctx context.Context, modelName stri
 	}
 
 	// Build request body with streaming enabled
-	reqBody := buildOllamaRequestBody(modelConfig, modelName, messages, true)
+	reqBody, err := buildOllamaRequestBody(modelConfig, modelName, messages, true)
+	if err != nil {
+		return err
+	}
 
 	if modelConfig != nil {
 		if modelConfig.Effort != nil && *modelConfig.Effort != "" {

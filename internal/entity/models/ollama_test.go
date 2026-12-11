@@ -684,6 +684,42 @@ func TestOllamaDecideDeadline(t *testing.T) {
 	}
 }
 
+func TestOllamaToolCallHistoryUsesNativeArguments(t *testing.T) {
+	const args = `{"csv":"titanic_full.csv","code":"print(len(df))"}`
+	function := map[string]any{"name": "run_python", "arguments": args}
+	history := []Message{
+		{Role: "assistant", ToolCalls: []map[string]any{{"id": "call_1", "function": function}}},
+		{Role: "tool", ToolCallID: "call_1", Content: `{"stdout":"1309"}`},
+	}
+	for _, stream := range []bool{false, true} {
+		request, err := buildOllamaRequestBody(nil, "llama3.2:3b", history, stream)
+		if err != nil {
+			t.Fatal(err)
+		}
+		payload, err := json.Marshal(request["messages"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		var messages []struct {
+			ToolName  string `json:"tool_name"`
+			ToolCalls []struct {
+				Function struct {
+					Arguments map[string]any `json:"arguments"`
+				} `json:"function"`
+			} `json:"tool_calls"`
+		}
+		if err := json.Unmarshal(payload, &messages); err != nil {
+			t.Fatal(err)
+		}
+		if got := messages[0].ToolCalls[0].Function.Arguments["csv"]; got != "titanic_full.csv" {
+			t.Fatalf("unexpected CSV argument: %v", got)
+		}
+		if messages[1].ToolName != "run_python" || function["arguments"] != args {
+			t.Fatalf("tool result name or shared history changed unexpectedly: %s", payload)
+		}
+	}
+}
+
 func TestOllamaChatPreservesToolCalls(t *testing.T) {
 	withSSRFBypass(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
