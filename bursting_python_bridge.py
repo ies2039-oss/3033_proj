@@ -71,11 +71,12 @@ else:
 """
 
 class PythonBridge:
-    def __init__(self, data_dir, python_env, host_usr=None):
-        self.data_dir = data_dir.resolve(strict=True)
+    def __init__(self, data_dir, python_env, host_usr=None, project_csv_dir=None):
+        directories = (data_dir,) if project_csv_dir is None else (project_csv_dir, data_dir)
+        self.data_dirs = tuple(path.resolve(strict=True) for path in directories)
         self.python_env = python_env.resolve(strict=True)
-        if not self.data_dir.is_dir():
-            raise ValueError("The data directory must be a directory.")
+        if not all(path.is_dir() for path in self.data_dirs):
+            raise ValueError("CSV inputs must be directories.")
         self.host_usr = host_usr or Path("/usr")
         bwrap = shutil.which("bwrap", path=str(self.host_usr / "bin"))
         if sys.platform != "linux" or not bwrap:
@@ -100,10 +101,10 @@ class PythonBridge:
             raise ValueError("Use the system Python or a Bursting /share/apps/pyenv runtime.")
 
     def filenames(self):
-        return sorted(
-            entry.name for entry in self.data_dir.iterdir()
+        return sorted({
+            entry.name for directory in self.data_dirs for entry in directory.iterdir()
             if entry.suffix.lower() == ".csv" and entry.is_file() and not entry.is_symlink()
-        )
+        })
 
     def run(self, filename, code=None):
         if (
@@ -121,10 +122,12 @@ class PythonBridge:
         # Snapshot one regular file. Open without following symlinks or blocking on a FIFO.
         with tempfile.TemporaryDirectory(prefix="bursting-python-") as directory:
             csv_copy = Path(directory) / "input.csv"
+            candidates = (root / filename for root in self.data_dirs)
+            selected = next((path for path in candidates if path.is_file() and not path.is_symlink()), None)
+            if selected is None:
+                raise ValueError("The selected CSV is unavailable in the input directories.")
             try:
-                fd = os.open(
-                    self.data_dir / filename, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-                )
+                fd = os.open(selected, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             except OSError as error:
                 raise ValueError("The selected CSV is unavailable in the data directory.") from error
             with os.fdopen(fd, "rb") as source:
@@ -217,6 +220,7 @@ def call_tool(bridge, name, arguments):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, required=True)
+    parser.add_argument("--project-csv-dir", type=Path, help="project folder to search before staged inputs")
     parser.add_argument("--python-env", type=Path, required=True)
     parser.add_argument("--host-usr", type=Path, help="read-only host /usr mount inside Singularity")
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -226,7 +230,7 @@ def main():
                       help="read arguments as JSON from standard input")
     args = parser.parse_args()
     try:
-        bridge = PythonBridge(args.data_dir, args.python_env, args.host_usr)
+        bridge = PythonBridge(args.data_dir, args.python_env, args.host_usr, args.project_csv_dir)
         if args.tool:
             payload = sys.stdin.buffer.read(MAX_TOOL_ARGUMENT_BYTES + 1)
             if len(payload) > MAX_TOOL_ARGUMENT_BYTES:

@@ -199,6 +199,7 @@ if [[ -n $dataframe_canvas_id ]]; then
   local_binds+=",$dataframe_api:/ragflow/bin/ragflow_server:ro,$dataframe_bridge:/burst-analysis/bridge.py:ro"
   local_binds+=",$dataframe_runner:/burst-analysis/run-tool:ro"
   local_binds+=",$dataframe_input:/burst-analysis/input:ro,$dataframe_venv:/burst-analysis/venv:ro"
+  local_binds+=",$script_dir:/burst-analysis/project:ro"
   start api env "SINGULARITYENV_BURSTING_DATAFRAME_CANVAS_ID=$dataframe_canvas_id" \
     "SINGULARITYENV_RAGFLOW_DATAFRAME_CANVAS_ID=$dataframe_canvas_id" \
     "SINGULARITYENV_RAGFLOW_DATAFRAME_CANVAS_IDS=$dataframe_canvas_ids" \

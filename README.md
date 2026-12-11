@@ -48,7 +48,7 @@ Use `~/3033_proj-burst` as the course project directory on Bursting. It contains
 
 ## Run the Python bridge on Bursting
 
-The Agent node in RAGFlow retrieves the methodology, writes Python, and interprets the tool output. [bursting_python_bridge.py](bursting_python_bridge.py) runs that Python on the active worker. Stage CSVs in a dedicated scratch directory and refer to them by filename. Use a separate terminal from the RAGFlow launcher.
+The Agent node in RAGFlow retrieves the methodology, writes Python, and interprets the tool output. [bursting_python_bridge.py](bursting_python_bridge.py) runs that Python on the active worker. Upload CSVs to `~/3033_proj-burst` in JupyterLab and refer to them by filename. Both workflows discover new files on each tool call. If a name exists in the project and staged input directories, the project copy takes precedence. Use a separate terminal from the RAGFlow launcher for the initial setup below.
 
 ```bash
 cd ~/3033_proj-burst
