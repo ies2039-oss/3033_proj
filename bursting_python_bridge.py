@@ -136,6 +136,8 @@ class PythonBridge:
                     raise ValueError("The selected CSV exceeds 64 MiB.")
                 csv_copy.write_bytes(contents)
 
+            # Generated code can reopen the selected snapshot by the supplied basename.
+            csv_alias = [] if filename == "input.csv" else ["--symlink", "/input.csv", f"/{filename}"]
             plot_path = Path(directory) / "plot.png"
             plot_mount = []
             if code is not None:
@@ -157,7 +159,7 @@ class PythonBridge:
                 "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
                 *self.base_mount,
                 "--ro-bind", str(self.python_env), "/runtime",
-                "--ro-bind", str(csv_copy), "/input.csv", *plot_mount, "--remount-ro", "/",
+                "--ro-bind", str(csv_copy), "/input.csv", *csv_alias, *plot_mount, "--remount-ro", "/",
                 "--chdir", "/", "--setenv", "HOME", "/tmp",
                 "--setenv", "MPLBACKEND", "Agg", "--setenv", "MPLCONFIGDIR", "/tmp/matplotlib",
                 "--setenv", "LANG", "C.UTF-8", "--setenv", "OPENBLAS_NUM_THREADS", "1",

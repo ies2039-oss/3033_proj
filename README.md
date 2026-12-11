@@ -65,7 +65,7 @@ printf '%s\n' 'print(df.describe(include="all").to_string())' |
   python3 bursting_python_bridge.py --data-dir "$csv_dir" --python-env "$runner_env" --run manufacturing.csv
 ```
 
-Each call starts a fresh sandbox with a read-only copy of the selected CSV, `df` and `pd`. It returns stdout, stderr, and the execution status. The worker needs Bubblewrap, libseccomp, and `prlimit`. Availability of statistical libraries depends on the worker's Python environment.
+Each call starts a fresh sandbox with a read-only copy of the selected CSV, `df` and `pd`. Both `/input.csv` and the selected CSV's basename resolve to that copy. It returns stdout, stderr, and the execution status. The worker needs Bubblewrap, libseccomp, and `prlimit`. Availability of statistical libraries depends on the worker's Python environment.
 
 For plots, use Matplotlib with `save_plot(fig)` inside `run_python`. The bridge uses the headless Agg backend and mounts the prebuilt font cache read-only so Matplotlib can start with the sandbox's process and thread restrictions. It can return one PNG up to 64 KiB per successful call. Start with a small figure, such as `figsize=(5, 3)`. The plot-enabled RAGFlow API stores the PNG as an authenticated artifact and attaches it to the agent answer. Both the updated bridge and the plot-enabled API are required for inline charts.
 
@@ -87,7 +87,7 @@ For a different workflow, set `RAGFLOW_DATAFRAME_CANVAS_ID` to its ID. Set it to
 
 Open **Agent → Workflow → dataframe agent → Run**. The model receives `list_csvs`, `inspect_csv`, and `run_python` from the patched API at runtime. The API sends JSON arguments to the bridge over standard input and feeds the result back into the Agent loop. In this draft, **Show citations** is off because the citation rewrite replaced values computed from the CSV. The Agent instructions ask for the names of any sources used for methodology.
 
-The saved original draft uses eight reflection rounds for Groq. If chat shows a Thought with no answer, check the current run's `api.log` for `tool_use_failed`. The application change in [7568213](https://github.com/ies2039-oss/3033_proj/commit/7568213) makes tool-limit failures visible in chat and applies an eight-round minimum to dataframe workflows. The change takes effect when the staged API binary is rebuilt and validated from that revision or newer.
+Keep the methods datasets on the upstream Retrieval node, with its output connected to the Agent. The Agent's tool list does not need a second Retrieval tool. An unconfigured second tool can stop a response with `dataset_ids is required`. If chat shows a Thought with no answer, check the current run's `api.log` for `tool_use_failed`. The application change in [7568213](https://github.com/ies2039-oss/3033_proj/commit/7568213) makes tool-limit failures visible in chat and applies an eight-round minimum to dataframe workflows. The change takes effect when the staged API binary is rebuilt and validated from that revision or newer.
 
 ## Validate a candidate build end to end
 
