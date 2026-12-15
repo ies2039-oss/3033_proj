@@ -24,10 +24,10 @@ Allow **about 20 minutes for the first installation** after you start `bash demo
 
 The **private review invitation expires at the end of January 15, 2027 (New York time)**. After that date, request a new invitation for live chat or use the offline history below.
 
-Have the invitation ready and run these commands in the JupyterLab terminal.
+Have the invitation ready and run these commands in the JupyterLab terminal. Leave `$USER` as written. The shell fills in your NYU NetID automatically.
 
 ```bash
-cd ~
+cd /scratch/$USER
 git clone --depth 1 --branch codex/nyu-bursting https://github.com/ies2039-oss/3033_proj.git
 cd 3033_proj
 bash demo.sh
@@ -42,7 +42,7 @@ Singularity may print `ENOTSUP` warnings and then go quiet for several minutes w
 - Copy the complete **Open privately** URL into a new tab in the same Guest window. Include `#` and the code after it. It signs you into the new demo account and opens Agents. Keep the entire link private.
 - Open **Saved experiments** to see all 180 recorded attempts. Switch models or trials, expand the retrieved passages and Python calls, or select **Show a failure**. These records are separate from your own live chat history.
 
-Press **Ctrl+C** to stop. To resume on another allocation, run `cd ~/3033_proj && bash demo.sh` from the same NYU account. Use the new link each time. Your workspace lives under `/scratch/$USER/orchard-demo` and is subject to scratch retention.
+Press **Ctrl+C** to stop. To resume on another allocation, run `cd /scratch/$USER/3033_proj && bash demo.sh` from the same NYU account. Use the new link each time. Your workspace lives under `/scratch/$USER/orchard-demo` and is subject to scratch retention.
 
 **Offline option.** After cloning, run `bash demo.sh --history` and open `output-history.html` locally. From JupyterLab, download that HTML file first. The page contains the recorded answers and requires no login or live services.
 
@@ -71,7 +71,7 @@ Across 20 tasks, three configurations and three repetitions, 174 of 180 attempts
 The [report](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/results/report.md) breaks down failures and methods. Compare `bootstrap-1` trial 1 with `forest-2` trial 1 under 20B with retrieval. The first reported the correct bounds. The second ranked the guide first but the Agent failed.
 
 ```bash
-cd ~/3033_proj
+cd /scratch/$USER/3033_proj
 # Offline checks and regeneration from all 180 attempts
 bash demo.sh --check
 python3 -m evaluation.audit results
@@ -94,7 +94,7 @@ The live smoke test checks execution, answers and guide ranking. New runs write 
 | Symptom | Recovery |
 |---|---|
 | Missing or expired invitation | Request a fresh private invitation from the project owner or use offline history. Never paste a Groq API key. |
-| Build or download stops | Check `df -h /tmp /scratch/$USER` and outgoing HTTPS. Inspect `/scratch/$USER/orchard-demo/build.log` if compilation started. Run `cd ~/3033_proj && bash demo.sh` again. Completed downloads are cached. Supplementary source failures print a warning and retry on the next launch. |
+| Build or download stops | Check `df -h /tmp /scratch/$USER` and outgoing HTTPS. Inspect `/scratch/$USER/orchard-demo/build.log` if compilation started. Run `cd /scratch/$USER/3033_proj && bash demo.sh` again. Completed downloads are cached. Supplementary source failures print a warning and retry on the next launch. |
 | Port busy or workspace locked | Stop the previous launcher or use a fresh worker. Keep one active launch per account. |
 | Login page or 403 | Reopen the complete new private link after NYU sign-in. For a proxy rejection, inspect `web.log` in the printed log directory and follow the [OnDemand notes](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/DEPLOYMENT.md#run-the-retrieval-prototype-on-nyu-bursting). |
 | Model error, timeout or 429 | Wait a minute, retry a short question and check `api.log`. For missing chunks inspect `ingestor.log`. The saved experiments work during service outages. |
