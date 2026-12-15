@@ -54,6 +54,27 @@ def stage(base, folder):
                         f.write(bundle.read(name))
 
 
+def sidebar_shortcut(home, project):
+    """Expose the scratch clone in JupyterLab without replacing existing home entries."""
+    for number in range(1, 101):
+        link = home / ("3033-demo" if number == 1 else f"3033-demo-{number}")
+        try:
+            link.symlink_to(project, target_is_directory=True)
+        except FileExistsError:
+            try:
+                if not link.samefile(project):
+                    continue
+            except OSError:
+                # A previous scratch allocation may have expired.
+                continue
+        except OSError:
+            break
+        print(f"CSV uploads: refresh JupyterLab Home and open {link.name} ({project}).")
+        return link
+    print(f"Could not create a JupyterLab shortcut. Copy CSVs into {project}.", file=sys.stderr)
+    return None
+
+
 def documents(client, dataset):
     return client.api(f"/datasets/{dataset}/documents?page_size=100&page=1")["docs"]
 
@@ -161,5 +182,6 @@ def history_sql(state):
 if __name__ == "__main__":
     if sys.argv[1] == "stage":
         stage(Path(sys.argv[2]), Path.cwd())
+        sidebar_shortcut(Path.home(), Path.cwd())
     elif sys.argv[1] == "history":
         history_sql(Path(sys.argv[2]))

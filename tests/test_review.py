@@ -1,6 +1,6 @@
 """Small synthetic records for the private workspace importer."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -14,6 +14,36 @@ from ragflow_client import Ragflow, ValidationError
 
 
 class ReviewTests(unittest.TestCase):
+    def test_sidebar_upload_and_relaunch(self):
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
+            home = Path(tmp) / "home"
+            project = Path(tmp) / "scratch clone"
+            home.mkdir()
+            project.mkdir()
+            link = review.sidebar_shortcut(home, project)
+            self.assertEqual(link, home / "3033-demo")
+            (link / "sample.csv").write_text("x\n1\n")
+            self.assertEqual((project / "sample.csv").read_text(), "x\n1\n")
+            self.assertEqual(review.sidebar_shortcut(home, project), link)
+            self.assertEqual(list(home.iterdir()), [link])
+
+    def test_sidebar_preserves_existing_paths(self):
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
+            home = Path(tmp)
+            (home / "3033-demo").mkdir()
+            (home / "3033-demo-2").symlink_to(home / "expired")
+            project = home / "project"
+            project.mkdir()
+            for _ in range(2):
+                self.assertEqual(review.sidebar_shortcut(home, project), home / "3033-demo-3")
+            self.assertFalse((home / "3033-demo").is_symlink())
+            self.assertTrue((home / "3033-demo-2").is_symlink())
+
+    def test_sidebar_unavailable_does_not_block_startup(self):
+        with patch.object(Path, "symlink_to", side_effect=PermissionError), redirect_stderr(io.StringIO()) as err:
+            self.assertIsNone(review.sidebar_shortcut(Path("/home"), Path("/scratch")))
+        self.assertIn("Copy CSVs into /scratch", err.getvalue())
+
     def test_pdf_upload_is_binary(self):
         client = Ragflow("http://localhost", "")
         data = b"%PDF-1.4\x00\xff\n%%EOF"
