@@ -79,6 +79,26 @@ cd /scratch/$USER/3033_proj
 python3 -m demo.verify
 ```
 
+### Upload your own CSV
+
+Use a public or synthetic `.csv` file up to **64 MiB**. Prompts and analysis results may pass through Cloudflare and Groq.
+
+1. Leave `bash demo.sh` running. In JupyterLab’s file browser, open the cloned project folder (`/scratch/$USER/3033_proj/` with the setup above). Look for `demo.sh` and the seven sample CSVs.
+2. Drag your file into that folder or click **Upload Files**. Choose a unique filename such as `my_dataset.csv`. Keep it directly alongside `demo.sh` so both agents can find it.
+3. Once the upload finishes, open either agent in RAGFlow and ask **“List all available CSV files.”** Your filename should appear immediately. No restart or RAGFlow dataset upload is needed.
+4. Try this prompt with your filename in place of `my_dataset.csv`.
+
+> Analyze my_dataset.csv. Show the column names, missing values per column and summary statistics.
+
+If JupyterLab only shows your home folder, upload the file there first. Open a **second terminal** and copy it into the clone, replacing the example filename with yours.
+
+```bash
+cp -n "$HOME/my_dataset.csv" "/scratch/$USER/3033_proj/"
+ls -1 "/scratch/$USER/3033_proj/"*.csv
+```
+
+The copy command keeps existing files intact. If the name is already taken, rename your upload and try again.
+
 ## 4. Check the experiment
 
 | Configuration | Strict numeric verification | After output normalization |
