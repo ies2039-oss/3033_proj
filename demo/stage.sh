@@ -10,7 +10,14 @@ trap 'echo "Installation stopped at line $LINENO. Check scratch space and networ
 work=$base/tmp
 if (( $(df -Pk /tmp | awk 'END {print $4}') >= 10485760 )); then
   work=$(mktemp -d /tmp/orchard-build.XXXXXX)
-  trap 'rm -rf -- "$work"' EXIT
+  cleanup_build() {
+    # Go unpacks modules into read-only directories, including its toolchain.
+    if [[ -d $work/go/path/pkg/mod ]]; then
+      chmod -R u+w "$work/go/path/pkg/mod"
+    fi
+    rm -rf -- "$work"
+  }
+  trap cleanup_build EXIT
 fi
 pull() {
   local image="$base/images/$1.sif"
