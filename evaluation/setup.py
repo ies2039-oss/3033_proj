@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 import time
+from urllib.error import HTTPError
 
 from evaluation.compare import ARMS, ERRORS, components, preflight
 from ragflow_client import Ragflow, check_origin, owner_authorization
@@ -59,7 +60,15 @@ def index_guides(client):
     client.api(f"/datasets/{dataset}/chunks", body={"document_ids": documents})
     for doc in documents:
         deadline = time.monotonic() + 180
-        while not client.api(f"/datasets/{dataset}/documents/{doc}/chunks").get("chunks"):
+        while True:
+            try:
+                if client.api(f"/datasets/{dataset}/documents/{doc}/chunks").get("chunks"):
+                    break
+            except HTTPError as error:
+                # A new tenant has no Elasticsearch index until its first write.
+                if error.code != 500 or time.monotonic() >= deadline:
+                    raise
+                error.close()
             if time.monotonic() > deadline:
                 raise ValueError(f"index timeout for {doc}")
             time.sleep(2)

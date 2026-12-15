@@ -2,7 +2,12 @@
 # The demo uses the patched API for provisioning, without enabling tools until
 # the server has assigned and verified the three new canvas IDs.
 [[ $base == "/scratch/$USER/orchard-demo" ]] || fail 'Use bash demo.sh for a dedicated demo installation.'
-for field in 'document restored_version BIGINT NULL' 'knowledgebase version BIGINT NOT NULL DEFAULT 0'; do
+# v1.0.0 lacks fields written by the pinned API during signup and ingestion.
+for field in 'tenant default_role_id INT NULL' \
+             'user_tenant scoring_id VARCHAR(256) NULL' \
+             'user_tenant tenant_scoring_id VARCHAR(35) NULL' \
+             'document restored_version BIGINT NULL' \
+             'knowledgebase version BIGINT NOT NULL DEFAULT 0'; do
   read -r table column definition <<<"$field"
   present=$("${mysql[@]}" -Nse "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='rag_flow' AND table_name='$table' AND column_name='$column'")
   if [[ $present == 0 ]]; then

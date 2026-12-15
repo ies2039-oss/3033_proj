@@ -4,13 +4,15 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+from urllib.error import HTTPError
 
 from demo.access import invitation, save_invitation
 from demo.data import download
 from demo.history import RESULTS, render
 from demo.provision import provision, EMBEDDING
 from evaluation.compare import ARMS
+from evaluation.setup import index_guides
 
 
 class LocalAPI:
@@ -57,6 +59,18 @@ class LocalAPI:
 
 
 class DemoTests(unittest.TestCase):
+    @patch("evaluation.setup.time.sleep")
+    def test_first_index_not_ready(self, sleep):
+        client = Mock()
+        client.upload.side_effect = ["a", "b", "c", "d"]
+        client.api.side_effect = [
+            {"id": "test"}, {}, HTTPError("/chunks", 500, "pending", {}, None),
+            *[{"chunks": ["ready"]} for _ in range(4)],
+        ]
+        self.assertEqual(index_guides(client), "test")
+        sleep.assert_called_once_with(2)
+        self.assertEqual(client.upload.call_count, 4)
+
     @patch("demo.data.fetch")
     def test_publisher_redirect(self, fetch):
         url = "https://drive.google.com/uc?export=download&id=example"
