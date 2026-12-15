@@ -33,7 +33,7 @@ cd 3033_proj
 bash demo.sh
 ```
 
-At **Private review invitation (hidden)**, paste the entire invitation including the part after `#`, then press Enter. The prompt stays blank while you paste. The launcher checks access, downloads dependencies, builds the project server, stages the data and creates a private RAGFlow workspace. It prints two links after the health check.
+At **Private review invitation (hidden)**, paste the entire invitation including the part after `#`, then press Enter. The prompt stays blank while you paste. The launcher checks access, downloads dependencies, builds the project server, stages the data and creates a private RAGFlow workspace. It also creates a **3033-demo** shortcut in your JupyterLab home folder for CSV uploads. It prints two links after the health check.
 
 Singularity may print `ENOTSUP` warnings and then go quiet for several minutes while packaging Ollama. After “Building the project API” appears, check progress from a second terminal with `tail -5 /scratch/$USER/3033_proj/.review/build.log`. Leave the first terminal running.
 
@@ -83,14 +83,14 @@ python3 -m demo.verify
 
 Use a public or synthetic `.csv` file up to **64 MiB**. Prompts and analysis results may pass through Cloudflare and Groq.
 
-1. Leave `bash demo.sh` running. In JupyterLab’s file browser, open the cloned project folder (`/scratch/$USER/3033_proj/` with the setup above). Look for `demo.sh` and the seven sample CSVs.
-2. Drag your file into that folder or click **Upload Files**. Choose a unique filename such as `my_dataset.csv`. Keep it directly alongside `demo.sh` so both agents can find it.
+1. Leave `bash demo.sh` running. In the left sidebar of JupyterLab, click the **home folder** at the start of the file path, then click **Refresh** ↻.
+2. Double-click **3033-demo** and drag your CSV into the file list alongside `demo.sh` and the seven sample CSVs. You can also click **Upload Files**. Use a unique name such as `my_dataset.csv`. If the shortcut name was already taken, open the numbered name printed next to `CSV uploads` in the terminal, such as `3033-demo-2`.
 3. Once the upload finishes, open either agent in RAGFlow and ask **“List all available CSV files.”** Your filename should appear immediately. No restart or RAGFlow dataset upload is needed.
 4. Try this prompt with your filename in place of `my_dataset.csv`.
 
 > Analyze my_dataset.csv. Show the column names, missing values per column and summary statistics.
 
-If JupyterLab only shows your home folder, upload the file there first. Open a **second terminal** and copy it into the clone, replacing the example filename with yours.
+The shortcut opens the actual project folder, so edits and deletions there affect the project. If the shortcut is unavailable, upload the CSV to your JupyterLab home folder first. Open a **second terminal** and copy it into the clone, replacing the example filename with yours.
 
 ```bash
 cp -n "$HOME/my_dataset.csv" "/scratch/$USER/3033_proj/"
@@ -145,4 +145,4 @@ Benchmark mode creates its own Orchard account, four guides and three workflows 
 
 ## Verification
 
-Run `bash demo.sh --check` for the 25 automated tests. Run `python3 -m demo.verify` against the live review workspace to check its contents. On December 15, 2026, the isolated Bursting test matched 386 indexed chunks and the text of all 343 original messages. Both agents ran Python on the loan CSV and returned 4,269 rows. We opened saved chats for both agents in Guest Chrome. The 180 recorded benchmark attempts are a separate experiment.
+Run `bash demo.sh --check` for the 28 automated tests. Run `python3 -m demo.verify` against the live review workspace to check its contents. On December 15, 2026, the isolated Bursting test matched 386 indexed chunks and the text of all 343 original messages. Both agents ran Python on the loan CSV and returned 4,269 rows. We opened saved chats for both agents in Guest Chrome. The 180 recorded benchmark attempts are a separate experiment.
