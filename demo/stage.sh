@@ -5,11 +5,21 @@ umask 077
 base=$1
 revision=ce7a819c61d3c83cca491c2a6500e38654beddbe
 trap 'echo "Installation stopped at line $LINENO. Check scratch space and network, then rerun bash demo.sh." >&2' ERR
+# Shared scratch is persistent but slow at extracting thousands of small files.
+# Keep final images there and prefer worker-local storage for temporary builds.
+work=$base/tmp
+if (( $(df -Pk /tmp | awk 'END {print $4}') >= 10485760 )); then
+  work=$(mktemp -d /tmp/orchard-build.XXXXXX)
+  trap 'rm -rf -- "$work"' EXIT
+fi
 pull() {
   local image="$base/images/$1.sif"
   if [[ ! -s $image ]]; then
     echo "Downloading $2"
-    singularity pull --force "$image.part.sif" "docker://$2"
+    local temp=$work
+    # The GPU libraries in the upstream Ollama image can fill a small root disk.
+    if [[ $1 == ollama ]]; then temp=$base/tmp; fi
+    SINGULARITY_TMPDIR="$temp" singularity pull --force "$image.part.sif" "docker://$2"
     mv "$image.part.sif" "$image"
   fi
 }
@@ -36,15 +46,15 @@ pull ollama ollama/ollama:latest
 bin=$base/local-tools/bin
 if [[ ! -x $bin/ragflow_server || ! -f $bin/$revision ]]; then
   pull builder infiniflow/github_action_runner:latest
-  src=$base/source-$revision
-  mkdir -p "$src" "$base/build-cache"
+  src=$work/source-$revision
+  mkdir -p "$src" "$base/build-cache" "$work/go"
   curl -fLsS --retry 3 "https://codeload.github.com/ies2039-oss/3033_proj/tar.gz/$revision" |
     tar -xz --strip-components=1 -C "$src"
   echo "Building the project API from $revision. See $base/build.log"
-  singularity exec --cleanenv --pwd /ragflow -B "$src:/ragflow,$base/build-cache:/build-cache" \
+  singularity exec --cleanenv --pwd /ragflow -B "$src:/ragflow,$base/build-cache:/build-cache,$work/go:/go-work" \
     "$base/images/builder.sif" bash -ec '
-      export HOME=/build-cache GOPATH=/build-cache/go GOCACHE=/build-cache/go-cache
-      export GOMAXPROCS=4 CMAKE_BUILD_PARALLEL_LEVEL=4 GOPROXY=https://proxy.golang.org,direct
+      export HOME=/build-cache GOPATH=/go-work/path GOCACHE=/go-work/cache
+      export GOMAXPROCS=6 CMAKE_BUILD_PARALLEL_LEVEL=4 GOPROXY=https://proxy.golang.org,direct
       export RAGFLOW_NATIVE_LIBS_DIR=/build-cache/native
       bash build.sh --cpp
       bash build.sh --go

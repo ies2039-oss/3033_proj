@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import re
 from pathlib import Path
 import sys
 from urllib.request import urlopen
@@ -12,7 +13,7 @@ PDFS = {
     "AmesHousing-reference": "https://cran.r-project.org/web/packages/AmesHousing/AmesHousing.pdf",
     "XGBoost": "https://arxiv.org/pdf/1603.02754",
     "CatBoost": "https://arxiv.org/pdf/1706.09516",
-    "ISLP-python": "https://hastie.su.domains/ISLP/ISLP_website.pdf",
+    "ISLP-python": "https://hastie.su.domains/ISLP/ISLP_website.pdf.download.html",
     "Bike-Forecasting-Feature-Engineering": "https://cs229.stanford.edu/proj2014/"
         "Jimmy%20Du%2C%20Rolland%20He%2C%20Zhivko%20Zhechev%2C%20Forecasting%20Bike%20Rental%20Demand.pdf",
 }
@@ -52,6 +53,12 @@ def download(name):
         file_id = int(meta["data_set_description"]["file_id"])
         return housing_csv(fetch(f"https://www.openml.org/data/v1/download/{file_id}"))
     data = fetch(PDFS[name[:-4]])
+    if name == "ISLP-python.pdf" and not data.startswith(b"%PDF-"):
+        # The publisher uses an HTML meta refresh instead of an HTTP redirect.
+        link = re.search(rb"https://drive[.]google[.]com/uc[?]export=download&id=[A-Za-z0-9_-]+", data)
+        if not link:
+            raise ValueError("ISLP publisher link changed")
+        data = fetch(link[0].decode("ascii"))
     if not data.startswith(b"%PDF-") or b"%%EOF" not in data[-2048:]:
         raise ValueError("publisher did not return a complete PDF")
     return data

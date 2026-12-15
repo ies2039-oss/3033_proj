@@ -49,6 +49,9 @@ def configure(client, port, access):
         return {m["name"]: m["model_id"] for m in client.api("/models")
                 if m["provider_name"].lower() == provider.lower() and m.get("model_id")}
 
+    # A new tenant has no enabled providers. This PUT is idempotent.
+    for provider in ("Ollama", "Groq"):
+        client.api("/providers", method="PUT", body={"provider_name": provider})
     if EMBEDDING not in registrations("Ollama"):
         client.api("/providers/Ollama/instances", body={
             "instance_name": "orchard", "base_url": f"http://127.0.0.1:{port}",

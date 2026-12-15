@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from demo.access import invitation, save_invitation
+from demo.data import download
 from demo.history import RESULTS, render
 from demo.provision import provision, EMBEDDING
 from evaluation.compare import ARMS
@@ -16,6 +17,7 @@ class LocalAPI:
     """Minimal RAGFlow contract for first launch and reopening the same state."""
 
     def __init__(self):
+        self.providers = set()
         self.models = []
         self.agents = {}
         self.defaults = {}
@@ -29,7 +31,12 @@ class LocalAPI:
     def api(self, path, body=None, method=None):
         if path == "/models":
             return self.models
+        if path == "/providers" and method == "PUT":
+            self.providers.add(body["provider_name"])
+            return
         if path.startswith("/providers/"):
+            if path.split("/")[2] not in self.providers:
+                raise AssertionError("provider not enabled")
             if method != "PUT":
                 for model in body["model_info"]:
                     name = model["model_name"]
@@ -50,6 +57,13 @@ class LocalAPI:
 
 
 class DemoTests(unittest.TestCase):
+    @patch("demo.data.fetch")
+    def test_publisher_redirect(self, fetch):
+        url = "https://drive.google.com/uc?export=download&id=example"
+        fetch.side_effect = [f"<meta content=0; url='{url}'>".encode(), b"%PDF-1.5%%EOF"]
+        self.assertEqual(download("ISLP-python.pdf"), b"%PDF-1.5%%EOF")
+        fetch.assert_called_with(url)
+
     def test_private_invitation_cache(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "invitation.json"
