@@ -2,64 +2,15 @@
 
 import argparse
 import csv
-from getpass import getpass
 import http.client
 import json
-import os
 from pathlib import Path
 import re
 import secrets
 import sys
 import time
-from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
-
-class ValidationError(Exception):
-    pass
-
-
-class RejectRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
-class Ragflow:
-    def __init__(self, base_url, authorization):
-        self.base_url = base_url
-        self.authorization = authorization
-        self.opener = build_opener(ProxyHandler({}), RejectRedirect())
-
-    def request(self, path, *, body=None, content_type="application/json", timeout=30):
-        headers = {"Content-Type": content_type}
-        if self.authorization:
-            headers["Authorization"] = self.authorization
-        data = json.dumps(body).encode() if isinstance(body, dict) else body
-        return self.opener.open(Request(self.base_url + path, data=data, headers=headers),
-                                timeout=timeout)
-
-    def read(self, path, **kwargs):
-        with self.request(path, **kwargs) as response:
-            return json.load(response)
-
-    def api(self, path, **kwargs):
-        payload = self.read("/api/v1" + path, **kwargs)
-        if payload.get("code") != 0:
-            raise ValidationError(f"{path} returned RAGFlow error code {payload.get('code')!r}")
-        return payload.get("data")
-
-    def upload(self, dataset, filename, method):
-        boundary = "ragflow-e2e-" + secrets.token_hex(16)
-        body = (
-            f"--{boundary}\r\n"
-            f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
-            f"Content-Type: text/plain\r\n\r\n{method}\r\n--{boundary}--\r\n"
-        ).encode()
-        files = self.api(f"/datasets/{dataset}/documents", body=body,
-                         content_type=f"multipart/form-data; boundary={boundary}")
-        if not isinstance(files, list) or len(files) != 1 or not files[0].get("id"):
-            raise ValidationError("upload did not return one document ID")
-        return files[0]["id"]
+from ragflow_client import Ragflow, ValidationError, check_origin, owner_authorization, run_workflow
 
 
 def check_build(ragflow, commit):
@@ -87,28 +38,6 @@ def wait_for_chunks(ragflow, dataset, document, marker, timeout):
             return
         time.sleep(min(2, max(0, deadline - time.monotonic())))
     raise ValidationError(f"indexed chunks for document {document} did not contain the method marker")
-
-
-def stream_events(response, deadline):
-    if response.headers.get_content_type() != "text/event-stream":
-        raise ValidationError("workflow did not return an event stream (check owner authorization)")
-    lines = []
-    while time.monotonic() < deadline:
-        raw = response.readline(1024 * 1024)
-        if not raw:
-            raise ValidationError("workflow stream ended before [DONE]")
-        if not raw.endswith(b"\n"):
-            raise ValidationError("workflow returned an incomplete or oversized event line")
-        line = raw.decode("utf-8").rstrip("\r\n")
-        if line.startswith("data:"):
-            lines.append(line[5:].removeprefix(" "))
-        elif not line and lines:
-            data = "\n".join(lines)
-            if data == "[DONE]":
-                return
-            yield json.loads(data)
-            lines.clear()
-    raise ValidationError("workflow stream exceeded the run timeout")
 
 
 def validate_events(events, marker, doc_id, source, csv_name, expected):
@@ -186,11 +115,8 @@ def validate(ragflow, args):
             "and have Python print only the resulting integer. In your final answer use two "
             "plain text lines: E2E_SCORE=<integer> and E2E_SOURCE=<exact method filename>."
         )
-        deadline = time.monotonic() + args.run_timeout
-        with ragflow.request(f"/api/v1/agents/{args.canvas_id}/run",
-                             body={"user_input": prompt}, timeout=args.run_timeout) as response:
-            validate_events(stream_events(response, deadline), marker, document, source,
-                            csv_path.name, expected)
+        events = run_workflow(ragflow, args.canvas_id, prompt, args.run_timeout)
+        validate_events(events, marker, document, source, csv_path.name, expected)
     finally:
         csv_path.unlink(missing_ok=True)
 
@@ -205,11 +131,7 @@ def main():
     parser.add_argument("--index-timeout", type=int, default=180)
     parser.add_argument("--run-timeout", type=int, default=180)
     args = parser.parse_args()
-    url = urlsplit(args.base_url)
-    if (url.scheme != "http" or url.hostname not in {"localhost", "127.0.0.1", "::1"}
-            or url.username is not None or url.password is not None or url.path not in {"", "/"}
-            or url.query or url.fragment):
-        parser.error("--base-url must be an HTTP loopback origin")
+    check_origin(parser, args.base_url)
     if not re.fullmatch(r"[0-9a-f]{40}", args.commit):
         parser.error("--commit must be a full lowercase Git SHA")
     if any(not re.fullmatch(r"[0-9a-f]{32}", x) for x in (args.dataset_id, args.canvas_id)):
@@ -220,12 +142,7 @@ def main():
     try:
         ragflow = Ragflow(args.base_url.rstrip("/"), None)
         check_build(ragflow, args.commit)
-        authorization = os.environ.get("RAGFLOW_E2E_AUTHORIZATION", "").strip()
-        if not authorization and sys.stdin.isatty():
-            authorization = getpass("Workflow owner's Authorization header: ").strip()
-        ragflow.authorization = authorization
-        if not ragflow.authorization:
-            raise ValidationError("owner authorization is required")
+        ragflow.authorization = owner_authorization()
         stage = "ingestion and workflow"
         validate(ragflow, args)
     except (ValidationError, OSError, http.client.HTTPException, ValueError,

@@ -1,0 +1,6 @@
+{
+  "opening": {"retrieved": ["demo-knowledge.txt"], "answer": "10:15 AM", "source": "demo-knowledge.txt"},
+  "closing": {"retrieved": ["demo-knowledge.txt"], "answer": "5:00 PM", "source": "demo-knowledge.txt"},
+  "requests": {"retrieved": ["other.txt", "demo-knowledge.txt"], "answer": "east desk", "source": ""},
+  "admission": {"retrieved": ["demo-knowledge.txt"], "answer": "UNKNOWN", "source": ""}
+}

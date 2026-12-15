@@ -1,0 +1,10 @@
+name = "orchard-groq"
+main = "worker.mjs"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+
+[[ratelimits]]
+name = "REQUESTS"
+namespace_id = "3033"
+simple = { limit = 20, period = 60 }

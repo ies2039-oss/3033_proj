@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orchard | RAGFlow history</title>
+<style>
+body{max-width:860px;margin:4vh auto;padding:0 5%;font:16px/1.55 system-ui;color:#182d38;background:#f7f9f8}
+header,nav{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+header{justify-content:space-between;border-bottom:1px solid #cedad6;padding-bottom:12px}
+h1{font-size:30px;letter-spacing:-1px;margin:0}small,summary{color:#246552;font-weight:600}
+label{display:grid;font-size:13px;gap:4px}select,button{font:inherit;padding:9px;background:white;border:1px solid #bdcdc8;border-radius:6px;color:inherit;cursor:pointer}
+button{font-size:13px;background:#175442;color:white}nav{align-items:end}
+article,details{background:white;border:1px solid #dbe4e1;border-radius:12px;padding:18px 22px;margin:14px 0}
+#question{background:#e6f2ec;margin-left:8%}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 ui-monospace,monospace}
+summary{cursor:pointer}#status{font-weight:600}p{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<header><h1>Orchard / Run history</h1><small>RAGFlow · 180 recorded attempts</small></header>
+<p>Compare the same question across Groq models. These are saved replies. No model runs on this page.</p>
+<nav>
+<label>Task<select id="task"></select></label>
+<label>Model<select id="arm"><option value="20b-rag">20B + retrieval</option><option value="20b">20B</option><option value="120b">120B</option></select></label>
+<label>Trial<select id="trial"><option>1</option><option>2</option><option>3</option></select></label>
+<button id="failure">Show a failure</button>
+</nav>
+<article id="question"><small>You</small><p id="prompt"></p></article>
+<article><small>DataFrame Agent</small><pre id="answer"></pre><span id="status"></span></article>
+<details><summary>Retrieved passages</summary><pre id="guides"></pre></details>
+<details><summary>Tool calls and Python output</summary><pre id="tools"></pre></details>
+<script>
+const rows=/*RECORDS*/;
+const el=id=>document.getElementById(id);
+for(const name of new Set(rows.map(r=>r.case))) el('task').add(new Option(name,name));
+function show(){
+  const r=rows.find(r=>r.case===el('task').value && r.arm===el('arm').value && r.repeat===Number(el('trial').value));
+  el('prompt').textContent=r.prompt;
+  el('answer').textContent=r.error||r.answer||'No final response';
+  el('status').textContent=r.outcome.replaceAll('_',' ')+' · '+r.seconds+' s';
+  el('guides').textContent=(r.chunks||[]).map(c=>c.text).join('\n')||'No retrieved passages';
+  el('tools').textContent=(r.calls||[]).map(c=>[c.tool_name,c.arguments.code||JSON.stringify(c.arguments),c.result].join('\n')).join('\n\n')||'No calls';
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=show);
+el('failure').onclick=()=>{el('task').value='forest-2';el('arm').value='20b-rag';el('trial').value='1';show()};
+show();
+</script></html>

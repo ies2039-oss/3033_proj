@@ -1,0 +1,1 @@
+Orchard protocol. Random forest classification. Use sklearn train_test_split with test_size=0.2 and random_state=42. Stratify by the target. Use raw features in the requested order. Positive class is 1. Use RandomForestClassifier with n_estimators=200, max_depth=4, random_state=42 and n_jobs=1. Source: orchard-forest.txt

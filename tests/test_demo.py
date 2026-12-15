@@ -1,0 +1,86 @@
+import io
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from demo.access import invitation
+from demo.history import RESULTS, render
+from demo.provision import provision, EMBEDDING
+from evaluation.compare import ARMS
+
+
+class LocalAPI:
+    """Minimal RAGFlow contract for first launch and reopening the same state."""
+
+    def __init__(self):
+        self.models = []
+        self.agents = {}
+        self.defaults = {}
+
+    def request(self, path, body):
+        self.auth_path = path
+        result = io.BytesIO(b'{"code":0,"data":{}}')
+        result.headers = {"Authorization": "local-test"}
+        return result
+
+    def api(self, path, body=None, method=None):
+        if path == "/models":
+            return self.models
+        if path.startswith("/providers/"):
+            if method != "PUT":
+                for model in body["model_info"]:
+                    name = model["model_name"]
+                    self.models.append(dict(provider_name=path.split("/")[2], name=name, model_id=name))
+            return
+        if path == "/models/default" and method == "PATCH":
+            self.defaults[body["model_type"]] = body["model_id"]
+            return
+        if path == "/agents":
+            key = str(len(self.agents)+1)*32
+            self.agents[key] = body
+            return {"id": key}
+        if path.startswith("/agents/"):
+            return self.agents[path.split("/")[-1]]
+        if path.startswith("/datasets/guides/documents?"):
+            return {"docs": []}
+        raise AssertionError(path)
+
+
+class DemoTests(unittest.TestCase):
+    def test_invitation(self):
+        url = "https://orchard.example.workers.dev"
+        self.assertEqual(invitation(url+"#"+'a'*64)["base_url"], url+"/v1")
+        for bad in ("gsk_example", "http://localhost", url+".other.com#"+"a"*64):
+            with self.assertRaises(ValueError):
+                invitation(bad)
+
+    @patch("demo.provision.index_guides", return_value="guides")
+    def test_create_and_resume(self, index):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            state = base / "state"
+            state.mkdir()
+            (base/"invitation.json").write_text('{"api_key":"test-only"}')
+            client = LocalAPI()
+            ids = provision(client, state, base, 11434)
+            self.assertEqual(client.auth_path, "/api/v1/users")
+            self.assertEqual(client.defaults, {"chat": ARMS["20b"], "embedding": EMBEDDING})
+            self.assertEqual(ids, provision(client, state, base, 11434))
+            self.assertEqual(client.auth_path, "/api/v1/auth/login")
+            self.assertEqual(len(client.agents), 3)
+            index.assert_called_once()
+            self.assertNotIn("test-only", (base/"session.json").read_text())
+
+    def test_history_and_failure(self):
+        page = render()
+        self.assertIn("SOURCE=orchard-bootstrap.txt", page)
+        self.assertEqual(page.count('"outcome": "workflow_error"'), 6)
+        self.assertNotIn("/*RECORDS*/", page)
+        self.assertNotIn("canvases", json.loads((RESULTS/"manifest.json").read_text()))
+
+    def test_launcher_rejects_unknown_option(self):
+        run = subprocess.run(["bash", "demo.sh", "--invalid"], capture_output=True)
+        self.assertEqual(run.returncode, 2)

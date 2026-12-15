@@ -1,136 +1,88 @@
-# Document-Guided Analysis of Data
+# Document-guided data analysis with RAGFlow
 
-An NYU CSCI-GA 3033-091 course project to build an assistant that applies statistical methods from a user’s documents to their data. For example, a user could upload methods papers and a CSV, then ask for a bootstrap confidence interval for mean income. The assistant should show which source passages informed the analysis and how the executed code followed them.
+**NYU CSCI-GA 3033-091** · Ask a statistical question about a CSV, inspect the methods retrieved by the agent and check its answer against the Python it ran.
 
-## What the assistant will do
+[Read the results](results/report.md) · [Browse the 20 tasks](evaluation/orchard/benchmark.json) · [See the recorded calls](results/runs.jsonl)
 
-1. Retrieve the relevant procedure, assumptions, and preprocessing instructions from a small collection of readable methods documents.
-2. Inspect one uploaded CSV, match the required variables to its columns, and ask for clarification when information is missing or ambiguous.
-3. Generate an analysis plan and Python code and run the code in an isolated environment.
-4. Return the results, source references, executed code, assumptions, and any deviations from the sources.
+## 1. Start an NYU Bursting worker
 
-The initial prototype targets simple exploratory data analysis and ordinary bootstrap confidence intervals for means and medians. It should flag unsupported procedures. Testing one additional method is a stretch goal.
+Sign in to [NYU Bursting OnDemand](https://ood.burst.hpc.nyu.edu/), start a Jupyter session and open **Terminal** on the allocated compute worker. Keep the session running. Use a fresh browser profile for the demo so saved RAGFlow sessions stay separate.
 
-Possible later extensions include regression, hypothesis testing, and preprocessing. The proposal also identifies approved-folder access through MCP and analysis of images or video as optional directions.
+| Resource | What to request |
+|---|---|
+| CPU and RAM | One CPU worker, 4 CPUs and 20 GB RAM for the staged stack. The previous Slurm dry run used `n2c48m24` with `--cpus-per-task=4 --mem=20G`. For a first build, budget 8 CPUs and 32 GB if available. |
+| GPU | None. Groq hosts both GPT-OSS models. Ollama runs BGE-M3 embeddings on the worker CPU. |
+| Storage and time | Allow roughly 100 GB free in scratch and several hours for the first build. These are planning estimates. Images, build dependencies and weights are cached for later launches. |
+| Software and network | Bash, Git, SingularityCE, Bursting Python 3.9, Bubblewrap and outgoing HTTPS access to the download sites and private relay. |
+| Access and cost | Bring the private review invitation supplied separately. No personal Groq key required. Live requests use the owner's Groq quota and may incur charges. NYU allocation limits apply. Offline review needs only Bash and Python 3.9+ and makes no API calls. |
 
-## Current status
-
-RAGFlow runs on the `n2c48m24` CPU partition on NYU HPC Bursting. An end-to-end test on the project proposal verified document ingestion, retrieval, and cited chat answers. The dataframe workflow retrieved methodology and ran two pilot analyses through the isolated Python bridge on Bursting. The broader benchmark is planned.
-
-## Run the retrieval prototype on NYU Bursting
-
-You need access to NYU HPC Bursting and its OnDemand Jupyter service. The launcher uses Bash, SingularityCE, and Python 3 on the allocated Linux worker.
-
-Use `~/3033_proj-burst` as the course project directory on Bursting. It contains the launch scripts, model checker, and demo document. The [`main` branch](https://github.com/ies2039-oss/3033_proj/tree/main) holds RAGFlow application source. Keep that checkout separate from this deployment directory. The launcher uses `/scratch/$USER/ragflow-burst` for container images, model weights, and persistent app state.
-
-1. In a Bursting terminal, clone the course project into your home directory:
-
-   ```bash
-   git clone --single-branch --branch codex/nyu-bursting \
-     https://github.com/ies2039-oss/3033_proj.git ~/3033_proj-burst
-   ```
-
-   If GitHub access is unavailable from Bursting, create `~/3033_proj-burst` and use JupyterLab to upload `start-ragflow-burst.sh` and `serve-models.sh` from your local checkout. Keep the two scripts side by side. Copy `check-models.py` there for the optional model checks, and keep `demo-knowledge.txt` available to upload in the UI.
-2. Stage the container images in `/scratch/$USER/ragflow-burst/images`. The launcher expects `ragflow-v1.0.0.sif`, `mysql.sif`, `search.sif` (Elasticsearch), `silo.sif`, `kvrocks.sif`, `nats.sif`, and `ollama.sif`. If you are using the existing staged deployment, reuse its images and model cache. See the [RAGFlow v1.0.0 documentation](https://ragflow.io/docs/v1.0.0/) and [NYU container guide](https://services.rt.nyu.edu/docs/hpc/containers/intro/) for staging components on a fresh account.
-3. In Bursting OnDemand, start a Jupyter allocation on `n2c48m24` with `--cpus-per-task=4 --mem=20G`. Open a terminal on that worker and run:
-
-   ```bash
-   cd ~/3033_proj-burst
-   bash start-ragflow-burst.sh
-   ```
-
-   Open the OnDemand URL printed after the health check passes and keep the terminal running. Pass the staging directory as the first argument if you use a different path. If the URL shows **403 Forbidden** after the health check passes, check `web.log` in the printed startup log directory. An `access forbidden by rule` message identifies the proxy address that Nginx rejected. The launcher allows both verified NYU OnDemand proxies. Use `RAGFLOW_OOD_PROXY_IP` to override the list if NYU changes the proxy and you have verified its address.
-
-   Ollama listens on `127.0.0.1:11434` by default. To use a different port, run `OLLAMA_PORT=11435 bash start-ragflow-burst.sh`.
-4. If either model is missing, run the `serve-models.sh pull` command printed by the launcher in a second terminal on the same worker. Registry access is needed for the download unless the weights are already staged. Run `python3 ~/3033_proj-burst/check-models.py` from that worker to check the chat and embedding endpoints independently. For a custom port, pass `--base-url` with the printed Ollama URL.
-5. In RAGFlow, open **User settings → Model providers → Ollama** and enter the **Ollama base URL** printed by the launcher. Select `llama3.2:3b` for chat and `bge-m3:latest` for embeddings. Create a dataset named `Marigold Archive`, upload [the demo document](demo-knowledge.txt), and enable **Parse on creation** before saving. If you already uploaded with that option off, select the document and click **Run**. Wait for parsing to succeed and check that the file has chunks. Create a chat assistant using that dataset and enable **Show citations**.
-6. Ask “When does the Marigold Archive open on Tuesdays?” Expect **10:15 a.m.** with a citation to the guide. Then ask “How much is admission?” Expect the assistant to say the guide lacks that information.
-
-## Run the Python bridge on Bursting
-
-The Agent node in RAGFlow retrieves the methodology, writes Python, and interprets the tool output. [bursting_python_bridge.py](bursting_python_bridge.py) runs that Python on the active worker. Upload CSVs to `~/3033_proj-burst` in JupyterLab and refer to them by filename. Both workflows discover new files on each tool call. If a name exists in the project and staged input directories, the project copy takes precedence. Use a separate terminal from the RAGFlow launcher for the initial setup below.
+## 2. Clone and launch
 
 ```bash
-cd ~/3033_proj-burst
-runner_env="/scratch/$USER/ragflow-burst/dataframe-venv"
-csv_dir="/scratch/$USER/ragflow-burst/analysis-inputs"
-install -d -m 700 "$csv_dir"
-/share/apps/pyenv/py3.9/bin/python3.9 -m venv "$runner_env"
-"$runner_env/bin/python" -m pip install --no-cache-dir numpy==2.0.2 pandas==2.3.3 matplotlib==3.9.4 scikit-learn==1.6.1
-MPLBACKEND=Agg MPLCONFIGDIR="$runner_env/matplotlib-cache" \
-  "$runner_env/bin/python" -c 'import matplotlib.font_manager'
-cp manufacturing.csv "$csv_dir/"
-python3 bursting_python_bridge.py --data-dir "$csv_dir" --python-env "$runner_env" --inspect manufacturing.csv
-printf '%s\n' 'print(df.describe(include="all").to_string())' |
-  python3 bursting_python_bridge.py --data-dir "$csv_dir" --python-env "$runner_env" --run manufacturing.csv
+git clone --depth 1 --branch codex/nyu-bursting https://github.com/ies2039-oss/3033_proj.git
+cd 3033_proj
+bash demo.sh
 ```
 
-Each call starts a fresh sandbox with a read-only copy of the selected CSV, `df` and `pd`. Both `/input.csv` and the selected CSV's basename resolve to that copy. It returns stdout, stderr, and the execution status. The worker needs Bubblewrap, libseccomp, and `prlimit`. Availability of statistical libraries depends on the worker's Python environment.
+Paste the **private review invitation** when prompted. The terminal hides it. The launcher checks access, downloads dependencies, builds the project server, stages the data and creates a private RAGFlow workspace. It prints two links after the health check.
 
-For plots, use Matplotlib with `save_plot(fig)` inside `run_python`. The bridge uses the headless Agg backend and mounts the prebuilt font cache read-only so Matplotlib can start with the sandbox's process and thread restrictions. It can return one PNG up to 64 KiB per successful call. Start with a small figure, such as `figsize=(5, 3)`. The plot-enabled RAGFlow API stores the PNG as an authenticated artifact and attaches it to the agent answer. Both the updated bridge and the plot-enabled API are required for inline charts.
+- Open the **private link** in the same NYU browser profile. It signs you into the new demo account and opens Agents. Keep the entire link private.
+- Open **Saved experiments** to see all 180 recorded attempts. Switch models or trials, expand the retrieved passages and Python calls, or select **Show a failure**. These records are separate from your own live chat history.
 
-## Enable dataframe tools in the RAGFlow workflow
+A remote terminal cannot open a tab on your laptop. Click the printed link. Press **Ctrl+C** to stop. To resume on another allocation, run `cd ~/3033_proj && bash demo.sh` from the same NYU account. Your workspace lives under `/scratch/$USER/orchard-demo` and is subject to scratch retention.
 
-The RAGFlow workflow hooks and tool definitions live on [`main`](https://github.com/ies2039-oss/3033_proj/tree/main/internal/agent/component). This branch provides the executable runner, the Python bridge and the Singularity mounts. The server passes the tool name as an argument, sends JSON on standard input and reads JSON from standard output.
+**Offline option.** After cloning, run `bash demo.sh --history` and open `output-history.html` locally. From JupyterLab, download that HTML file first. The page contains the recorded answers and requires no login or live services.
 
-The current launcher uses the tested RAGFlow v1.0.0 image and the patched API binary at `/scratch/$USER/ragflow-burst/local-tools/bin/ragflow_server`. Reuse that binary for the existing deployment. If it needs rebuilding, check out deployment commit `afb6d9d16` in a separate worktree and follow its [v1.0.0 build instructions](https://github.com/ies2039-oss/3033_proj/blob/afb6d9d163835aca4510e653f28acdf50cff1af0/README.md#enable-dataframe-tools-in-the-ragflow-workflow).
+## 3. Try a question
 
-Build a newer revision from `main` with the [application's build instructions](https://github.com/ies2039-oss/3033_proj/blob/main/AGENTS.md#go-backend). Validate the matching API, UI, ingestor and database migration together in a separate deployment before upgrading the running stack.
+Open **Orchard 20b-rag** and select **Run**. Paste this prompt.
 
-On Bursting, the launcher enables the Python runner for the owners of both saved project workflows by default. The staged API must support `RAGFLOW_DATAFRAME_CANVAS_IDS`. Start from the existing staging directory so the app can load the workflows, model provider settings, indexed guides, and runner environment.
+> Use run_python on orchard_benchmark.csv. Print the row count of the preloaded df and report it.
+
+Expect **240**. Expand the Agent step and check Python stdout. Then start a new run.
+
+> Use orchard_benchmark.csv. Compute a 95% percentile bootstrap interval for the mean of sun. Use NumPy default_rng seed 42 and 2000 resamples. Print low and high using run_python on df. Name the guide you used.
+
+Expect approximately **[−1.10417, 0.41271]** and `orchard-bootstrap.txt`. Compare the same prompt in **Orchard 20b** and **Orchard 120b**. Both baselines run Python without a retrieval node. For a missing-input example ask “Bootstrap a confidence interval for the mean.” The agent should ask which column to use.
+
+## 4. Check the experiment
+
+| Configuration | Strict numeric verification | After output normalization |
+|---|---:|---:|
+| GPT-OSS 20B with retrieval | 40/48 | 42/48 |
+| GPT-OSS 20B | 35/48 | 37/48 |
+| GPT-OSS 120B | 30/48 | 38/48 |
+
+Across 20 tasks, three configurations and three repetitions, 174 of 180 attempts completed. The six failures count toward the scores. The 20B retrieval difference was **+10.4 percentage points** under both scoring rules. Normalization reversed the model-size comparison because some correct Python results used alternative formats. The guided model alone saw the classifier settings. These scores measure agreement with the prescribed method on synthetic data. They do not establish general model superiority.
+
+The [report](results/report.md) breaks down failures and methods. Compare `bootstrap-1` trial 1 with `forest-2` trial 1 under 20B with retrieval. The first reported the correct bounds. The second ranked the guide first but the Agent failed.
 
 ```bash
-bash start-ragflow-burst.sh
+# Offline checks and regeneration from all 180 attempts
+bash demo.sh --check
+python3 -m evaluation.audit results
+# On the live worker in a second terminal, from the clone
+python3 -m demo.experiment          # one prompt across three workflows
+python3 -m demo.experiment --full   # optional, 180 attempts plus tool follow-ups
 ```
 
-To enable Python for a single workflow, set `RAGFLOW_DATAFRAME_CANVAS_ID` to its ID. Set it to an empty string to start without dataframe tools. On a fresh staging directory, install the runner prerequisites and restore the workflow state before launching. Keep credentials and deployment state on NYU.
+The live smoke test checks execution, answers and guide ranking. New runs write to a timestamped scratch directory. The full run consumes substantially more quota. Groq may vary across calls or change hosted versions. The [manifest](results/manifest.json) records model IDs and targets. [System prompt and indexing](evaluation/setup.py), [user prompts and scoring](evaluation/compare.py) and [offline audit](evaluation/audit.py) reproduce the analysis. Temperature was zero, timeout 180 seconds, tolerance 0.0001, with no LLM judge. The new relay adds rate and output limits. The archived run used direct Groq access.
 
-Open **Agent → Workflow → dataframe agent → Run**. The model receives `list_csvs`, `inspect_csv`, and `run_python` from the patched API at runtime. The API sends JSON arguments to the bridge over standard input and feeds the result back into the Agent loop. In this draft, **Show citations** is off because the citation rewrite replaced values computed from the CSV. The Agent instructions ask for the names of any sources used for methodology.
+## Data and code
 
-Keep the methods datasets on the upstream Retrieval node, with its output connected to the Agent. The Agent's tool list does not need a second Retrieval tool. An unconfigured second tool can stop a response with `dataset_ids is required`. If chat shows a Thought with no answer, check the current run's `api.log` for `tool_use_failed`. The application change in [7568213](https://github.com/ies2039-oss/3033_proj/commit/7568213) makes tool-limit failures visible in chat and applies an eight-round minimum to dataframe workflows. The change takes effect when the staged API binary is rebuilt and validated from that revision or newer.
+- [Orchard](evaluation/orchard) includes the 240-row synthetic CSV and all four indexed text guides. [Reference generation](evaluation/reference.py) uses seed 3033. With NumPy 2.0.2 and scikit-learn 1.6.1 run `python3 -m evaluation.reference output/reference` and compare with `diff -r evaluation/orchard output/reference`. Live execution also uses pandas 2.3.3 and Matplotlib 3.9.4.
+- [Supplementary downloads](demo/data.py) fetch UCI Bike Sharing hourly data, OpenML 42165 housing data and the source PDFs for bike forecasting, AmesHousing, ISLP, XGBoost and CatBoost. The loader converts ARFF missing values to blank CSV fields. Find files in `analysis-inputs/` and `pdf/` inside the demo scratch directory. To try a PDF separately, create a dataset under **Datasets**, upload the PDF and enable parsing. These full texts are separate from the benchmark index. Personal files, private chats and publisher excerpts are excluded.
+- [Launcher](demo.sh) → [installation](demo/stage.sh) → [services](start-ragflow-burst.sh) → [workspace setup](demo/provision.py). The [pinned Go hooks](https://github.com/ies2039-oss/3033_proj/blob/ce7a819c61d3c83cca491c2a6500e38654beddbe/internal/agent/component/dataframe_tools.go) restrict tools by owner and workflow. The [Python bridge](bursting_python_bridge.py) runs generated analysis in Bubblewrap. The UI and ingestor use RAGFlow v1.0.0. The builder and Ollama image tags float.
+- [Owner relay setup](relay/README.md) is required once before distributing invitations. [Deployment notes](DEPLOYMENT.md) describe the earlier manually staged research environment. Use only public or synthetic data. Prompts, retrieved text and tool results can pass through Cloudflare and Groq.
 
-## Validate a candidate build end to end
+## Troubleshooting
 
-Run [`validate-ragflow-e2e.py`](validate-ragflow-e2e.py) on the candidate worker before upgrading the Bursting deployment. Use an isolated deployment with its own database, index, and object storage. Build the API, UI, and ingestor together from a clean `main` checkout and confirm the candidate dashboard opens. The version endpoint must report the commit in the image's `VERSION` stamp, which the [RAGFlow Dockerfile](https://github.com/ies2039-oss/3033_proj/blob/main/Dockerfile) generates from Git. The existing v1.0.0 launcher starts the current deployment.
+| Symptom | Recovery |
+|---|---|
+| Missing or expired invitation | Request a fresh private invitation from the project owner or use offline history. Never paste a Groq API key. |
+| Build or download stops | Check scratch space and outgoing HTTPS. Inspect `/scratch/$USER/orchard-demo/build.log`, then rerun `bash demo.sh`. Supplementary source failures print a warning and retry on the next launch. |
+| Port busy or workspace locked | Stop the previous launcher or use a fresh worker. Keep one active launch per account. |
+| Login page or 403 | Reopen the complete new private link after NYU sign-in. For a proxy rejection, inspect `web.log` in the printed log directory and follow the [OnDemand notes](DEPLOYMENT.md#run-the-retrieval-prototype-on-nyu-bursting). |
+| Model error, timeout or 429 | Wait a minute, retry a short question and check `api.log`. For missing chunks inspect `ingestor.log`. The saved experiments work during service outages. |
 
-1. In the candidate UI, configure a working embedding provider and a chat model that supports tool calls. Create a private test dataset with the General parser. Create a draft workflow connected as **Begin → Retrieval → Agent → Message**. Set Retrieval to search the test dataset using the user query. Give Agent both the user query and Retrieval's formatted output. Configure Message to display the Agent's content. For this test leave citation rewriting off so the workflow can return the exact source filename.
-2. Launch the candidate with `RAGFLOW_DATAFRAME_CANVAS_ID` set to that draft ID and `RAGFLOW_DATAFRAME_RUNNER=/burst-analysis/run-tool` in the API environment. Use the same read-only runner, bridge, CSV and Python mounts as in the dataframe section of [the launcher](start-ragflow-burst.sh). Prepare a dedicated writable directory on the host for the candidate's CSV bind mount.
-3. Run the validator in a terminal on the candidate worker. When prompted, paste the **Authorization** header from a signed-in request in the candidate UI's Network panel. Use the same account that owns the draft. The prompt hides the value. For automation, supply it through `RAGFLOW_E2E_AUTHORIZATION`.
-
-   ```bash
-   cd ~/3033_proj-burst
-   python3 validate-ragflow-e2e.py \
-     --base-url http://127.0.0.1:8080 \
-     --commit "$(git -C "$ragflow_source" rev-parse HEAD)" \
-     --dataset-id "$validation_dataset_id" \
-     --canvas-id "$validation_canvas_id" \
-     --csv-dir "$validation_csv_dir"
-   ```
-
-The validator verifies the candidate revision and dependency health, uploads a new synthetic methods document, queues parsing, waits for indexed text, and opens a fresh draft run. It requires the retrieval event to contain the uploaded document, the recorded Python tool output to match an independently computed score, and the final answer to report both the score and the source filename. It exits nonzero on a failed check. It removes its temporary CSV after the run and leaves the synthetic document and workflow session in the validation deployment for inspection.
-
-## Planned evaluation
-
-Use roughly 20 tasks with independently checked reference implementations. Give each configuration the same CSV and initial request.
-
-| Configuration | Model and tools | Methods documents |
-| --- | --- | --- |
-| Dataframe agent | GPT-OSS 120B through Groq and the project’s dataframe/code agent | None |
-| Dataframe agent with RAG | Same model and dataframe/code agent, plus retrieval | Supplied methods folder |
-| ChatGPT baseline | ChatGPT with data analysis and code execution | None |
-
-The existing NYU state contains both dataframe workflows. From `~/3033_proj-burst`, start the default launcher once.
-
-```bash
-bash start-ragflow-burst.sh
-```
-
-Open **dataframe agent** for the RAG condition or **DataFrame Agent (No RAG)** for the baseline. Both use the same Python runner. If recreating the copy in another RAGFlow state, export and import the original workflow, remove the Retrieval node and Agent retrieval tool, remove the retrieval placeholder and document instructions, and connect Begin directly to Agent. Use the new workflow ID as a launcher override. [RAGFlow workflow import and export](https://ragflow.io/docs/v1.0.0/import_and_export_agents)
-
-Keep the model, classifier inputs, and prompts matched across runs. For the spam and loan demos, stage `spam_mail_classifier.csv` and `loan_approval_dataset.csv` in the same analysis input directory. Check successful Python output and the fitted model settings before scoring an answer. For the RAG condition, also check the retrieved chunks and the exact methods source name.
-
-Score method fidelity, numerical correctness, execution success, and appropriate clarification when information is missing. Use the first two configurations to measure the effect of source access and report differences in model capability when interpreting the ChatGPT comparison.
-
-## Contribute
-
-Branch from `codex/nyu-bursting` and use it as the base for your pull request. Include the change, reproduction steps, and checks you ran. Use synthetic or shareable fixtures. Keep credentials, uploaded datasets, model weights, and deployment state outside Git. Run the [local checks](CODEX.md#build-and-test) after changing the scripts. For deployment changes, also run the model checks and retrieval smoke test on a Bursting worker and include the results in the pull request.
+**Validation status.** The earlier staged Bursting deployment produced the archived results. Both GPT-OSS models passed a live arithmetic check through the hosted relay. The fresh-account installer, automatic sign-in and complete RAGFlow workflow still need an end-to-end Bursting run.

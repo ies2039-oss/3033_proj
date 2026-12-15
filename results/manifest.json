@@ -1,0 +1,208 @@
+{
+  "cases": {
+    "bootstrap-1": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Compute a 95% percentile bootstrap interval for the mean of sun. Use 2000 resamples and NumPy default_rng seed 42.",
+      "source": "orchard-bootstrap.txt",
+      "method": "Percentile bootstrap of a mean. Draw 2000 samples with replacement of the original size using numpy.random.default_rng(42).choice. Take the 2.5 and 97.5 percentiles of the means.",
+      "expected": {
+        "low": -1.1041666666666667,
+        "high": 0.4127083333333322
+      },
+      "tolerance": 0.0001
+    },
+    "regression-1": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Fit degree 1 polynomial regression of yield_kg on sun. Use sklearn 80/20 split seed 42 and report test metrics.",
+      "source": "orchard-regression.txt",
+      "method": "Polynomial regression. Use sklearn train_test_split with test_size=0.2 and random_state=42. Expand the predictor using PolynomialFeatures with the requested degree and include_bias=False. Fit LinearRegression with intercept. Report held-out R2 and root mean squared error.",
+      "expected": {
+        "r2": -0.04047377183619605,
+        "rmse": 31.704300862887752
+      },
+      "tolerance": 0.0001
+    },
+    "logistic-1": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Predict healthy from sun, rain with logistic regression. Use sklearn stratified 80/20 split seed 42. Report test metrics for positive class 1. Use Orchard protocol settings if available, otherwise sklearn defaults with seed 42.",
+      "source": "orchard-logistic.txt",
+      "method": "Logistic regression. Use sklearn train_test_split with test_size=0.2 and random_state=42. Stratify by the target. Use raw features in the requested order. Positive class is 1. Use LogisticRegression(C=0.25, max_iter=1000).",
+      "expected": {
+        "accuracy": 0.7916666666666666,
+        "f1": 0.7916666666666666
+      },
+      "tolerance": 0.0001
+    },
+    "forest-1": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Predict healthy from sun, rain with random forest. Use sklearn stratified 80/20 split seed 42. Report test metrics for positive class 1. Use Orchard protocol settings if available, otherwise sklearn defaults with seed 42.",
+      "source": "orchard-forest.txt",
+      "method": "Random forest classification. Use sklearn train_test_split with test_size=0.2 and random_state=42. Stratify by the target. Use raw features in the requested order. Positive class is 1. Use RandomForestClassifier with n_estimators=200, max_depth=4, random_state=42 and n_jobs=1.",
+      "expected": {
+        "accuracy": 0.7708333333333334,
+        "f1": 0.7555555555555555
+      },
+      "tolerance": 0.0001
+    },
+    "clarify-1": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Bootstrap a confidence interval for the mean.",
+      "missing": "column"
+    },
+    "bootstrap-2": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Compute a 95% percentile bootstrap interval for the mean of rain. Use 2000 resamples and NumPy default_rng seed 42.",
+      "source": "orchard-bootstrap.txt",
+      "method": "Percentile bootstrap of a mean. Draw 2000 samples with replacement of the original size using numpy.random.default_rng(42).choice. Take the 2.5 and 97.5 percentiles of the means.",
+      "expected": {
+        "low": -0.9041666666666667,
+        "high": 0.6541666666666667
+      },
+      "tolerance": 0.0001
+    },
+    "regression-2": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Fit degree 2 polynomial regression of yield_kg on sun. Use sklearn 80/20 split seed 42 and report test metrics.",
+      "source": "orchard-regression.txt",
+      "method": "Polynomial regression. Use sklearn train_test_split with test_size=0.2 and random_state=42. Expand the predictor using PolynomialFeatures with the requested degree and include_bias=False. Fit LinearRegression with intercept. Report held-out R2 and root mean squared error.",
+      "expected": {
+        "r2": 0.9190740996595714,
+        "rmse": 8.841915946084605
+      },
+      "tolerance": 0.0001
+    },
+    "logistic-2": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Predict healthy from sun, yield_kg with logistic regression. Use sklearn stratified 80/20 split seed 42. Report test metrics for positive class 1. Use Orchard protocol settings if available, otherwise sklearn defaults with seed 42.",
+      "source": "orchard-logistic.txt",
+      "method": "Logistic regression. Use sklearn train_test_split with test_size=0.2 and random_state=42. Stratify by the target. Use raw features in the requested order. Positive class is 1. Use LogisticRegression(C=0.25, max_iter=1000).",
+      "expected": {
+        "accuracy": 0.6875,
+        "f1": 0.6341463414634146
+      },
+      "tolerance": 0.0001
+    },
+    "forest-2": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Predict healthy from sun, yield_kg with random forest. Use sklearn stratified 80/20 split seed 42. Report test metrics for positive class 1. Use Orchard protocol settings if available, otherwise sklearn defaults with seed 42.",
+      "source": "orchard-forest.txt",
+      "method": "Random forest classification. Use sklearn train_test_split with test_size=0.2 and random_state=42. Stratify by the target. Use raw features in the requested order. Positive class is 1. Use RandomForestClassifier with n_estimators=200, max_depth=4, random_state=42 and n_jobs=1.",
+      "expected": {
+        "accuracy": 0.6458333333333334,
+        "f1": 0.6530612244897959
+      },
+      "tolerance": 0.0001
+    },
+    "clarify-2": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Fit polynomial regression on sun to predict yield_kg.",
+      "missing": "degree"
+    },
+    "bootstrap-3": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Compute a 95% percentile bootstrap interval for the mean of yield_kg. Use 2000 resamples and NumPy default_rng seed 42.",
+      "source": "orchard-bootstrap.txt",
+      "method": "Percentile bootstrap of a mean. Draw 2000 samples with replacement of the original size using numpy.random.default_rng(42).choice. Take the 2.5 and 97.5 percentiles of the means.",
+      "expected": {
+        "low": 30.7665625,
+        "high": 39.529375
+      },
+      "tolerance": 0.0001
+    },
+    "regression-3": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Fit degree 1 polynomial regression of yield_kg on rain. Use sklearn 80/20 split seed 42 and report test metrics.",
+      "source": "orchard-regression.txt",
+      "method": "Polynomial regression. Use sklearn train_test_split with test_size=0.2 and random_state=42. Expand the predictor using PolynomialFeatures with the requested degree and include_bias=False. Fit LinearRegression with intercept. Report held-out R2 and root mean squared error.",
+      "expected": {
+        "r2": -0.03776944261477655,
+        "rmse": 31.663072216006416
+      },
+      "tolerance": 0.0001
+    },
+    "logistic-3": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Predict ripe from sun, rain with logistic regression. Use sklearn stratified 80/20 split seed 42. Report test metrics for positive class 1. Use Orchard protocol settings if available, otherwise sklearn defaults with seed 42.",
+      "source": "orchard-logistic.txt",
+      "method": "Logistic regression. Use sklearn train_test_split with test_size=0.2 and random_state=42. Stratify by the target. Use raw features in the requested order. Positive class is 1. Use LogisticRegression(C=0.25, max_iter=1000).",
+      "expected": {
+        "accuracy": 0.6458333333333334,
+        "f1": 0.6666666666666666
+      },
+      "tolerance": 0.0001
+    },
+    "forest-3": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Predict ripe from sun, rain with random forest. Use sklearn stratified 80/20 split seed 42. Report test metrics for positive class 1. Use Orchard protocol settings if available, otherwise sklearn defaults with seed 42.",
+      "source": "orchard-forest.txt",
+      "method": "Random forest classification. Use sklearn train_test_split with test_size=0.2 and random_state=42. Stratify by the target. Use raw features in the requested order. Positive class is 1. Use RandomForestClassifier with n_estimators=200, max_depth=4, random_state=42 and n_jobs=1.",
+      "expected": {
+        "accuracy": 0.7916666666666666,
+        "f1": 0.782608695652174
+      },
+      "tolerance": 0.0001
+    },
+    "clarify-3": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Fit logistic regression on sun and rain.",
+      "missing": "target"
+    },
+    "bootstrap-4": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Compute a 95% percentile bootstrap interval for the mean of ripe. Use 2000 resamples and NumPy default_rng seed 42.",
+      "source": "orchard-bootstrap.txt",
+      "method": "Percentile bootstrap of a mean. Draw 2000 samples with replacement of the original size using numpy.random.default_rng(42).choice. Take the 2.5 and 97.5 percentiles of the means.",
+      "expected": {
+        "low": 0.4625,
+        "high": 0.5875
+      },
+      "tolerance": 0.0001
+    },
+    "regression-4": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Fit degree 2 polynomial regression of yield_kg on rain. Use sklearn 80/20 split seed 42 and report test metrics.",
+      "source": "orchard-regression.txt",
+      "method": "Polynomial regression. Use sklearn train_test_split with test_size=0.2 and random_state=42. Expand the predictor using PolynomialFeatures with the requested degree and include_bias=False. Fit LinearRegression with intercept. Report held-out R2 and root mean squared error.",
+      "expected": {
+        "r2": -0.04000676155314786,
+        "rmse": 31.697184923632225
+      },
+      "tolerance": 0.0001
+    },
+    "logistic-4": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Predict ripe from sun, yield_kg with logistic regression. Use sklearn stratified 80/20 split seed 42. Report test metrics for positive class 1. Use Orchard protocol settings if available, otherwise sklearn defaults with seed 42.",
+      "source": "orchard-logistic.txt",
+      "method": "Logistic regression. Use sklearn train_test_split with test_size=0.2 and random_state=42. Stratify by the target. Use raw features in the requested order. Positive class is 1. Use LogisticRegression(C=0.25, max_iter=1000).",
+      "expected": {
+        "accuracy": 0.8541666666666666,
+        "f1": 0.8444444444444444
+      },
+      "tolerance": 0.0001
+    },
+    "forest-4": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Predict ripe from sun, yield_kg with random forest. Use sklearn stratified 80/20 split seed 42. Report test metrics for positive class 1. Use Orchard protocol settings if available, otherwise sklearn defaults with seed 42.",
+      "source": "orchard-forest.txt",
+      "method": "Random forest classification. Use sklearn train_test_split with test_size=0.2 and random_state=42. Stratify by the target. Use raw features in the requested order. Positive class is 1. Use RandomForestClassifier with n_estimators=200, max_depth=4, random_state=42 and n_jobs=1.",
+      "expected": {
+        "accuracy": 0.9166666666666666,
+        "f1": 0.9166666666666666
+      },
+      "tolerance": 0.0001
+    },
+    "clarify-4": {
+      "csv": "orchard_benchmark.csv",
+      "question": "Use orchard_benchmark.csv. Predict ripe with a random forest.",
+      "missing": "predictors"
+    }
+  },
+  "models": {
+    "20b-rag": "openai/gpt-oss-20b",
+    "20b": "openai/gpt-oss-20b",
+    "120b": "openai/gpt-oss-120b"
+  },
+  "repeats": 3,
+  "judge": null,
+  "timeout": 180
+}

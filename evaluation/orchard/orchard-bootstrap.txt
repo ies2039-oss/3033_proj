@@ -1,0 +1,1 @@
+Orchard protocol. Percentile bootstrap of a mean. Draw 2000 samples with replacement of the original size using numpy.random.default_rng(42).choice. Take the 2.5 and 97.5 percentiles of the means. Source: orchard-bootstrap.txt

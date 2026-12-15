@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>Opening Orchard</title>
+<p>Opening your private RAGFlow workspace…</p>
+<script>
+(async () => {
+  const key = location.hash.slice(1);
+  history.replaceState(null, '', location.pathname);
+  if (!/^[a-f0-9]{48}$/.test(key)) throw Error();
+  const response = await fetch('./session-' + key, {cache:'no-store'});
+  if (!response.ok) throw Error();
+  const session = await response.json();
+  for (const name of ['Authorization','token','userInfo']) localStorage.setItem(name,session[name]);
+  location.replace('./agents');
+})().catch(()=>document.querySelector('p').textContent='Reopen the complete private link from the current worker terminal.');
+</script>

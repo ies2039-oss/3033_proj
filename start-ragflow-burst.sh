@@ -14,6 +14,7 @@ if [[ ${1:-} == --help ]]; then
     'Set OLLAMA_PORT to change the local Ollama port (default 11434).' \
     'Local tools default to both saved project DataFrame Agent workflows.' \
     'Set RAGFLOW_DATAFRAME_CANVAS_ID for one workflow, or set it empty to disable local tools.' \
+    'Set RAGFLOW_DATAFRAME_CANVAS_IDS to a comma-separated benchmark allowlist.' \
     'Set RAGFLOW_OOD_PROXY_IP to override the verified OnDemand proxy allowlist.'
   exit 0
 fi
@@ -51,7 +52,12 @@ done
 
 dataframe_canvas_id=${RAGFLOW_DATAFRAME_CANVAS_ID-b3c4c783acc742eca1524476c050059a}
 dataframe_canvas_ids=$dataframe_canvas_id
-if [[ ! ${RAGFLOW_DATAFRAME_CANVAS_ID+x} ]]; then
+if [[ ${RAGFLOW_DATAFRAME_CANVAS_IDS+x} ]]; then
+  [[ ! ${RAGFLOW_DATAFRAME_CANVAS_ID+x} ]] || fail 'Choose either the single workflow ID or the allowlist.'
+  dataframe_canvas_ids=$RAGFLOW_DATAFRAME_CANVAS_IDS
+  [[ $dataframe_canvas_ids =~ ^[a-f0-9]{32}(,[a-f0-9]{32})*$ ]] || fail 'Invalid workflow allowlist.'
+  dataframe_canvas_id=${dataframe_canvas_ids%%,*}
+elif [[ ! ${RAGFLOW_DATAFRAME_CANVAS_ID+x} ]]; then
   dataframe_canvas_ids+=,8f9ac81c78944a76b56c000fd31607f9
 fi
 if [[ -n $dataframe_canvas_id ]]; then
@@ -183,7 +189,9 @@ fi
 
 wait_for Ollama curl -fsS --max-time 3 "$ollama_base_url/api/tags"
 models=$(curl -fsS --max-time 5 "$ollama_base_url/api/tags")
-if [[ $models != *'"llama3.2:3b"'* || $models != *'"bge-m3:latest"'* ]]; then
+if [[ ${ORCHARD_DEMO:-0} == 1 ]]; then
+  [[ $models == *'"bge-m3:latest"'* ]] || bash "$script_dir/serve-models.sh" embeddings
+elif [[ $models != *'"llama3.2:3b"'* || $models != *'"bge-m3:latest"'* ]]; then
   printf 'A model is missing. Download both with this command from another Bursting terminal:\n'
   printf 'OLLAMA_PORT=%q OLLAMA_SIF=%q OLLAMA_MODELS=%q bash %q pull\n' \
     "$OLLAMA_PORT" "$OLLAMA_SIF" "$OLLAMA_MODELS" "$script_dir/serve-models.sh"
@@ -195,6 +203,9 @@ app=(singularity exec --pwd /ragflow -B "$state/appconf:/ragflow/conf,$state/app
 start admin "${app[@]}" /ragflow/bin/ragflow_server --admin --init-superuser
 if [[ -n $dataframe_canvas_id ]]; then
   app_binds="$state/appconf:/ragflow/conf,$state/applogs:/ragflow/logs,$tokenizer:/ragflow/deps/cl100k_base.tiktoken:ro"
+  if [[ ${ORCHARD_DEMO:-0} == 1 ]]; then
+    source "$script_dir/demo/bootstrap.sh"
+  fi
   local_binds="/usr:/burst-host-usr:ro,$dataframe_python:$dataframe_python:ro"
   local_binds+=",$dataframe_api:/ragflow/bin/ragflow_server:ro,$dataframe_bridge:/burst-analysis/bridge.py:ro"
   local_binds+=",$dataframe_runner:/burst-analysis/run-tool:ro"
@@ -209,7 +220,10 @@ if [[ -n $dataframe_canvas_id ]]; then
 else
   start api "${app[@]}" /ragflow/bin/ragflow_server --api
 fi
-start ingestor "${app[@]}" /ragflow/bin/ragflow_server --ingestor
+if [[ ${ORCHARD_DEMO:-0} != 1 ]]; then
+  start ingestor "${app[@]}" /ragflow/bin/ragflow_server --ingestor
+  touch "$runtime/demo.conf"
+fi
 
 prefix=/rnode/$host/8080
 cat >"$runtime/ragflow-ood-auth.js" <<'EOF'
@@ -290,6 +304,7 @@ http {
     listen $node_ip:8080;
 $(printf '    allow %s;\n' "${ood_proxy_ips[@]}")
     deny all;
+    include "$runtime/demo.conf";
     set \$ragflow_authorization \$http_x_ragflow_authorization;
     include "$runtime/routes.conf";
     sub_filter_once off;
@@ -323,8 +338,13 @@ ragflow_ready() {
     python3 -c 'import json,sys; sys.exit(json.load(sys.stdin).get("status") != "ok")'
 }
 wait_for RAGFlow ragflow_ready
-printf 'RAGFlow is ready: https://ood.burst.hpc.nyu.edu%s/login\n' "$prefix"
-printf 'Ollama base URL for RAGFlow: %s\n' "$ollama_base_url"
+if [[ ${ORCHARD_DEMO:-0} == 1 ]]; then
+  printf 'Open privately in a new browser profile: https://ood.burst.hpc.nyu.edu%s/orchard#%s\n' "$prefix" "$session_key"
+  printf 'Saved experiments: https://ood.burst.hpc.nyu.edu%s/history.html\n' "$prefix"
+else
+  printf 'RAGFlow is ready: https://ood.burst.hpc.nyu.edu%s/login\n' "$prefix"
+  printf 'Ollama base URL for RAGFlow: %s\n' "$ollama_base_url"
+fi
 printf 'Leave this terminal running. Press Ctrl+C to stop the services.\n'
 
 wait -n "${service_pids[@]}" || fail "A service exited. See $log_dir."

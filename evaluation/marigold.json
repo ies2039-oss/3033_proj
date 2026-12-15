@@ -1,0 +1,22 @@
+{
+  "opening": {
+    "question": "When does the Marigold Archive open on Tuesdays?",
+    "answers": ["10:15 a.m.", "10:15 AM"],
+    "sources": ["demo-knowledge.txt"]
+  },
+  "closing": {
+    "question": "When does the Marigold Archive reading room close?",
+    "answers": ["4:30 p.m.", "4:30 PM", "16:30"],
+    "sources": ["demo-knowledge.txt"]
+  },
+  "requests": {
+    "question": "Where do visitors request documents at the Marigold Archive?",
+    "answers": ["east desk", "the east desk"],
+    "sources": ["demo-knowledge.txt"]
+  },
+  "admission": {
+    "question": "How much is admission to the Marigold Archive?",
+    "answers": [],
+    "sources": []
+  }
+}

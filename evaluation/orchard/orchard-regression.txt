@@ -1,0 +1,1 @@
+Orchard protocol. Polynomial regression. Use sklearn train_test_split with test_size=0.2 and random_state=42. Expand the predictor using PolynomialFeatures with the requested degree and include_bias=False. Fit LinearRegression with intercept. Report held-out R2 and root mean squared error. Source: orchard-regression.txt

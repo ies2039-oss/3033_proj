@@ -1,0 +1,1 @@
+Orchard protocol. Logistic regression. Use sklearn train_test_split with test_size=0.2 and random_state=42. Stratify by the target. Use raw features in the requested order. Positive class is 1. Use LogisticRegression(C=0.25, max_iter=1000). Source: orchard-logistic.txt

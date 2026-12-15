@@ -139,19 +139,21 @@ class PythonBridge:
                     raise ValueError("The selected CSV exceeds 64 MiB.")
                 csv_copy.write_bytes(contents)
 
-            # Generated code can reopen the selected snapshot by the supplied basename.
+            # A basename opens the same read-only snapshot as the preloaded df.
             csv_alias = [] if filename == "input.csv" else ["--symlink", "/input.csv", f"/{filename}"]
             plot_path = Path(directory) / "plot.png"
             plot_mount = []
             if code is not None:
                 plot_path.touch(mode=0o600)
-                plot_mount = ["--bind", str(plot_path), "/plot.png"]
+                matplotlib_config = Path(directory) / "matplotlib-cache"
+                matplotlib_config.mkdir(mode=0o700)
                 for cached_font_list in (self.python_env / "matplotlib-cache").glob("fontlist-v*.json"):
                     if cached_font_list.is_file() and not cached_font_list.is_symlink():
-                        plot_mount.extend([
-                            "--ro-bind", str(cached_font_list),
-                            f"/tmp/matplotlib/{cached_font_list.name}",
-                        ])
+                        shutil.copyfile(cached_font_list, matplotlib_config / cached_font_list.name)
+                plot_mount = [
+                    "--bind", str(plot_path), "/plot.png",
+                    "--bind", str(matplotlib_config), "/tmp/matplotlib",
+                ]
 
             command = [
                 *self.bwrap, "--unshare-all", "--die-with-parent",

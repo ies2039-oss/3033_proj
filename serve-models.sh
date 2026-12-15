@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 1 || ( $1 != serve && $1 != pull ) ]]; then
-  printf 'Usage: bash serve-models.sh {serve|pull}\n' >&2
+if [[ $# -ne 1 || ( $1 != serve && $1 != pull && $1 != embeddings ) ]]; then
+  printf 'Usage: bash serve-models.sh {serve|pull|embeddings}\n' >&2
   exit 2
 fi
 
@@ -35,6 +35,9 @@ case $1 in
   serve)
     mkdir -p "$OLLAMA_MODELS"
     exec "${ollama_command[@]}" serve
+    ;;
+  embeddings)
+    "${ollama_command[@]}" pull bge-m3:latest
     ;;
   pull)
     "${ollama_command[@]}" pull llama3.2:3b
