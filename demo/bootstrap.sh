@@ -1,7 +1,7 @@
 # Sourced only by the dedicated demo launch, after the stock migration.
 # The demo uses the patched API for provisioning, without enabling tools until
-# the server has assigned and verified the three new canvas IDs.
-[[ $base == "/scratch/$USER/orchard-demo" ]] || fail 'Use bash demo.sh for a dedicated demo installation.'
+# the server has assigned and verified the new canvas IDs.
+[[ $base == "$script_dir/.review" || $base == "/scratch/$USER/orchard-demo" ]] || fail 'Use bash demo.sh for a dedicated demo installation.'
 # v1.0.0 lacks fields written by the pinned API during signup and ingestion.
 for field in 'tenant default_role_id INT NULL' \
              'user_tenant scoring_id VARCHAR(256) NULL' \
@@ -19,9 +19,13 @@ start setup-api singularity exec --pwd /ragflow -B "$app_binds,$dataframe_api:/r
   "$images/ragflow-v1.0.0.sif" /ragflow/bin/ragflow_server --api
 setup_pid=${service_pids[-1]}
 wait_for 'setup API' curl -fsS --max-time 5 http://127.0.0.1:9380/api/v1/system/healthz
-echo 'Setting up the Orchard guides and three GPT-OSS workflows…'
+echo 'Preparing datasets and GPT-OSS workflows…'
 dataframe_canvas_ids=$(python3 -m demo.provision "$state" "$runtime" "$OLLAMA_PORT") || \
   fail "Workspace setup failed. Check $log_dir/setup-api.log and $log_dir/ingestor.log."
+if [[ $DEMO_MODE == review && ! -e $state/history-loaded ]]; then
+  python3 -m demo.review history "$state" | "${mysql[@]}" --default-character-set=utf8mb4 rag_flow > "$log_dir/import.log" 2>&1 || fail "History import failed. See $log_dir/import.log"
+  touch "$state/history-loaded"
+fi
 dataframe_canvas_id=${dataframe_canvas_ids%%,*}
 kill "$setup_pid"
 wait "$setup_pid" || true

@@ -39,8 +39,6 @@ if [[ ! -f $venv/.ready ]]; then
   MPLBACKEND=Agg MPLCONFIGDIR="$venv/matplotlib-cache" "$venv/bin/python" -c 'import matplotlib.font_manager, sklearn, pandas'
   touch "$venv/.ready"
 fi
-cp evaluation/orchard/orchard_benchmark.csv "$base/analysis-inputs/"
-python3 -m demo.data "$base"
 pull ragflow-v1.0.0 infiniflow/ragflow:v1.0.0
 pull mysql mysql:8.0.40
 pull search elasticsearch:8.11.3

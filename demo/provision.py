@@ -1,6 +1,8 @@
 """Create the demo owner's private workflows via the compute node's loopback API."""
 
 import json
+import os
+from demo.review import restore
 from pathlib import Path
 import re
 import secrets
@@ -92,17 +94,20 @@ def provision(client, state, runtime, port):
     if new:
         save(account, credentials)
     models = configure(client, port, json.loads((state.parent/"invitation.json").read_text()))
-    config = state / "demo-workflows.json"
-    ids = json.loads(config.read_text()) if config.exists() else {}
-    for arm, name in ARMS.items():
-        if arm not in ids:
-            dataset = index_guides(client) if arm == "20b-rag" else None
-            ids[arm] = client.api("/agents", body={"title": "Orchard " + arm, "permission": "me",
-                "canvas_type": "agent", "dsl": workflow(models[name], dataset)})["id"]
-            save(config, ids)
-        if not re.fullmatch("[0-9a-f]{32}", ids[arm]):
-            raise ValidationError("Invalid demo workflow ID")
-    preflight(client, ids)
+    if os.environ.get("DEMO_MODE") == "review":
+        ids = restore(client, state, models, save)
+    else:
+        config = state / "demo-workflows.json"
+        ids = json.loads(config.read_text()) if config.exists() else {}
+        for arm, name in ARMS.items():
+            if arm not in ids:
+                dataset = index_guides(client) if arm == "20b-rag" else None
+                ids[arm] = client.api("/agents", body={"title": "Orchard " + arm, "permission": "me",
+                    "canvas_type": "agent", "dsl": workflow(models[name], dataset)})["id"]
+                save(config, ids)
+            if not re.fullmatch("[0-9a-f]{32}", ids[arm]):
+                raise ValidationError("Invalid demo workflow ID")
+        preflight(client, ids)
     save(runtime / "session.json", {"Authorization": client.authorization,
         "token": payload["data"].get("access_token") or client.authorization,
         "userInfo": json.dumps({"name": "Orchard", "email": credentials["email"]})})

@@ -45,11 +45,13 @@ class Ragflow:
 
     def upload(self, dataset, filename, method):
         boundary = "ragflow-e2e-" + secrets.token_hex(16)
+        binary = isinstance(method, bytes)
+        mime = "application/pdf" if binary else "text/plain"
         body = (
             f"--{boundary}\r\n"
             f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
-            f"Content-Type: text/plain\r\n\r\n{method}\r\n--{boundary}--\r\n"
-        ).encode()
+            f"Content-Type: {mime}\r\n\r\n"
+        ).encode() + (method if binary else method.encode()) + f"\r\n--{boundary}--\r\n".encode()
         files = self.api(f"/datasets/{dataset}/documents", body=body,
                          content_type=f"multipart/form-data; boundary={boundary}")
         if not isinstance(files, list) or len(files) != 1 or not files[0].get("id"):
