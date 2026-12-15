@@ -2,7 +2,7 @@
 
 from getpass import getpass
 import json
-import os
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 import re
 import sys
@@ -32,6 +32,13 @@ def check(access):
         raise ValueError("The relay must offer both GPT-OSS models.")
 
 
+def save_invitation(path, access):
+    """Replace even a stale file with a private, complete copy."""
+    with NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as f:
+        json.dump(access, f)
+    Path(f.name).replace(path)
+
+
 if __name__ == "__main__":
     path = Path(sys.argv[1])
     if path.exists():
@@ -43,7 +50,6 @@ if __name__ == "__main__":
     try:
         access = invitation(getpass("Private review invitation (hidden): "))
         check(access)
-        with path.open("w", opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
-            json.dump(access, f)
+        save_invitation(path, access)
     except (OSError, ValueError, KeyError, EOFError) as exc:
         sys.exit(f"Relay check failed ({exc}). Check access and expiry with the owner.")

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from demo.access import invitation
+from demo.access import invitation, save_invitation
 from demo.history import RESULTS, render
 from demo.provision import provision, EMBEDDING
 from evaluation.compare import ARMS
@@ -50,6 +50,14 @@ class LocalAPI:
 
 
 class DemoTests(unittest.TestCase):
+    def test_private_invitation_cache(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "invitation.json"
+            for value in ("first", "renewed"):
+                save_invitation(path, {"api_key": value})
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(json.loads(path.read_text()), {"api_key": value})
+
     def test_invitation(self):
         url = "https://orchard.example.workers.dev"
         self.assertEqual(invitation(url+"#"+'a'*64)["base_url"], url+"/v1")
