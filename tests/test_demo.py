@@ -64,7 +64,7 @@ class DemoTests(unittest.TestCase):
         client = Mock()
         client.upload.side_effect = ["a", "b", "c", "d"]
         client.api.side_effect = [
-            {"id": "test"}, {}, HTTPError("/chunks", 500, "pending", {}, None),
+            {"id": "test"}, {}, HTTPError("/chunks", 500, "pending", {}, io.BytesIO()),
             *[{"chunks": ["ready"]} for _ in range(4)],
         ]
         self.assertEqual(index_guides(client), "test")
