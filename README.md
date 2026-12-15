@@ -1,341 +1,88 @@
-<div align="center">
-<a href="https://cloud.ragflow.io/">
-<img src="https://raw.githubusercontent.com/infiniflow/ragflow/main/web/src/assets/logo-with-text.svg" width="520" alt="ragflow logo">
-</a>
-</div>
-
-<p align="center">
-  <a href="./README.md"><img alt="README in English" src="https://img.shields.io/badge/English-DBEDFA"></a>
-  <a href="./README_zh.md"><img alt="简体中文版自述文件" src="https://img.shields.io/badge/简体中文-DFE0E5"></a>
-  <a href="./README_tzh.md"><img alt="繁體版中文自述文件" src="https://img.shields.io/badge/繁體中文-DFE0E5"></a>
-  <a href="./README_ja.md"><img alt="日本語のREADME" src="https://img.shields.io/badge/日本語-DFE0E5"></a>
-  <a href="./README_ko.md"><img alt="한국어" src="https://img.shields.io/badge/한국어-DFE0E5"></a>
-  <a href="./README_fr.md"><img alt="README en Français" src="https://img.shields.io/badge/Français-DFE0E5"></a>
-  <a href="./README_id.md"><img alt="Bahasa Indonesia" src="https://img.shields.io/badge/Bahasa Indonesia-DFE0E5"></a>
-  <a href="./README_pt_br.md"><img alt="Português(Brasil)" src="https://img.shields.io/badge/Português(Brasil)-DFE0E5"></a>
-  <a href="./README_ar.md"><img alt="README in Arabic" src="https://img.shields.io/badge/Arabic-DFE0E5"></a>
-  <a href="./README_tr.md"><img alt="Türkçe README" src="https://img.shields.io/badge/Türkçe-DFE0E5"></a>
-  <a href="./README_ru.md"><img alt="Русская версия README" src="https://img.shields.io/badge/Русский-DFE0E5"></a>
-</p>
-
-<p align="center">
-    <a href="https://x.com/intent/follow?screen_name=infiniflowai" target="_blank">
-        <img src="https://img.shields.io/twitter/follow/infiniflow?logo=X&color=%20%23f5f5f5" alt="follow on X(Twitter)">
-    </a>
-    <a href="https://cloud.ragflow.io" target="_blank">
-        <img alt="Static Badge" src="https://img.shields.io/badge/Get-Started-4e6b99">
-    </a>
-    <a href="https://hub.docker.com/r/infiniflow/ragflow" target="_blank">
-        <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/infiniflow/ragflow-stats/main/badges/docker-pulls.json&style=flat-square&logo=docker&logoColor=white" alt="RAGFlow Docker image downloads">
-    </a>
-    <a href="https://github.com/infiniflow/ragflow/releases/latest">
-        <img src="https://img.shields.io/github/v/release/infiniflow/ragflow?color=blue&label=Latest%20Release" alt="Latest Release">
-    </a>
-    <a href="https://github.com/infiniflow/ragflow/blob/main/LICENSE">
-        <img height="21" src="https://img.shields.io/badge/License-Apache--2.0-ffffff?labelColor=d4eaf7&color=2e6cc4" alt="license">
-    </a>
-</p>
-
-<h4 align="center">
-  <a href="https://cloud.ragflow.io">Cloud</a> |
-  <a href="https://ragflow.io/docs/dev/">Documentation</a> |
-  <a href="https://github.com/infiniflow/ragflow/issues/12241">Roadmap</a> |
-  <a href="https://discord.gg/NjYzJD3GM3">Discord</a>
-</h4>
+# Document-guided data analysis with RAGFlow
 
-<div align="center" style="margin-top:20px;margin-bottom:20px;">
-<img alt="RAGFlow in the GitHub Octoverse" src="https://raw.githubusercontent.com/infiniflow/ragflow-docs/refs/heads/image/image/ragflow-octoverse.png" width="1200"/>
-</div>
+**NYU CSCI-GA 3033-091** · Ask a statistical question about a CSV, inspect the methods retrieved by the agent and check its answer against the Python it ran.
 
-<div align="center">
-<a href="https://trendshift.io/repositories/9064" target="_blank"><img src="https://trendshift.io/api/badge/repositories/9064" alt="infiniflow%2Fragflow | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
-</div>
+[Read the results](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/results/report.md) · [Browse the 20 tasks](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/evaluation/orchard/benchmark.json) · [See the recorded calls](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/results/runs.jsonl)
 
-<details open>
-<summary><b>📕 Table of Contents</b></summary>
+## 1. Start an NYU Bursting worker
 
-- 💡 [What is RAGFlow?](#-what-is-ragflow)
-- 🎮 [Get Started](#-get-started)
-- 🔥 [Latest Updates](#-latest-updates)
-- 🌟 [Key Features](#-key-features)
-- 🔎 [System Architecture](#-system-architecture)
-- 🏠 [Local Deployment](#-local-deployment)
-- 📚 [Documentation](#-documentation)
-- 📜 [Roadmap](#-roadmap)
-- 🏄 [Community](#-community)
-- 🙌 [Contributing](#-contributing)
+Sign in to [NYU Bursting OnDemand](https://ood.burst.hpc.nyu.edu/), start a Jupyter session and open **Terminal** on the allocated compute worker. Keep the session running. Use a fresh browser profile for the demo so saved RAGFlow sessions stay separate.
 
-</details>
+| Resource | What to request |
+|---|---|
+| CPU and RAM | One CPU worker, 4 CPUs and 20 GB RAM for the staged stack. The previous Slurm dry run used `n2c48m24` with `--cpus-per-task=4 --mem=20G`. For a first build, budget 8 CPUs and 32 GB if available. |
+| GPU | None. Groq hosts both GPT-OSS models. Ollama runs BGE-M3 embeddings on the worker CPU. |
+| Storage and time | Allow roughly 100 GB free in scratch and several hours for the first build. These are planning estimates. Images, build dependencies and weights are cached for later launches. |
+| Software and network | Bash, Git, SingularityCE, Bursting Python 3.9, Bubblewrap and outgoing HTTPS access to the download sites and private relay. |
+| Access and cost | Bring the private review invitation supplied separately. No personal Groq key required. Live requests use the owner's Groq quota and may incur charges. NYU allocation limits apply. Offline review needs only Bash and Python 3.9+ and makes no API calls. |
 
-## 💡 What is RAGFlow?
+## 2. Clone and launch
 
-[RAGFlow](https://ragflow.io/) is a leading open-source Retrieval-Augmented Generation ([RAG](https://ragflow.io/basics/what-is-rag)) engine that fuses cutting-edge RAG with Agent capabilities to create a superior context layer for LLMs. It offers a streamlined RAG workflow adaptable to enterprises of any scale. Powered by a converged [context engine](https://ragflow.io/basics/what-is-agent-context-engine) and pre-built agent templates, RAGFlow enables developers to transform complex data into high-fidelity, production-ready AI systems with exceptional efficiency and precision.
+```bash
+git clone --depth 1 --branch codex/nyu-bursting https://github.com/ies2039-oss/3033_proj.git
+cd 3033_proj
+bash demo.sh
+```
 
-## 🎮 Get Started
-
-Try our cloud service at [https://cloud.ragflow.io](https://cloud.ragflow.io).
-
-For local deployment, see [Local Deployment](#-local-deployment).
-
-<div align="center" style="margin-top:20px;margin-bottom:20px;">
-<img alt="Chunking demonstration" src="https://raw.githubusercontent.com/infiniflow/ragflow-docs/refs/heads/image/image/chunking.gif" width="1200"/>
-<img alt="Agentic workflow demonstration" src="https://raw.githubusercontent.com/infiniflow/ragflow-docs/refs/heads/image/image/agentic-dark.gif" width="1200"/>
-</div>
-
-## 🔥 Latest Updates
-
-- 2026-11-06 RAGFlow 1.0.0 released.
-- 2026-09-29 RAGFlow 1.0.0-rc1 released.
-- 2026-09-10 Added website content ingestion through sitemaps.
-- 2026-08-19 Introduced Knowledge Compilation to generate Wikis, Graphs, Trees, PageIndex, Mind Maps, Timelines, and Skills at the document and dataset levels.
-- 2026-08-19 Introduced Agentic RAG with Low, Medium, High, and Ultra thinking modes.
-- 2026-07-02 Added Google BigQuery data source ingestion and incremental synchronization.
-
-See the [full release notes](https://ragflow.io/docs/dev/release_notes) for more updates.
-
-## 🌟 Key Features
-
-### 🍭 **"Quality in, quality out"**
-
-- Deep document understanding-based knowledge extraction from unstructured data with complicated
-  formats.
-- Finds "needle in a data haystack" of literally unlimited tokens.
+Paste the **private review invitation** when prompted. The terminal hides it. The launcher checks access, downloads dependencies, builds the project server, stages the data and creates a private RAGFlow workspace. It prints two links after the health check.
 
-### 🍱 **Template-based chunking**
+- Open the **private link** in the same NYU browser profile. It signs you into the new demo account and opens Agents. Keep the entire link private.
+- Open **Saved experiments** to see all 180 recorded attempts. Switch models or trials, expand the retrieved passages and Python calls, or select **Show a failure**. These records are separate from your own live chat history.
 
-- Intelligent and explainable.
-- Plenty of template options to choose from.
+A remote terminal cannot open a tab on your laptop. Click the printed link. Press **Ctrl+C** to stop. To resume on another allocation, run `cd ~/3033_proj && bash demo.sh` from the same NYU account. Your workspace lives under `/scratch/$USER/orchard-demo` and is subject to scratch retention.
 
-### 🧩 **Knowledge Compilation**
+**Offline option.** After cloning, run `bash demo.sh --history` and open `output-history.html` locally. From JupyterLab, download that HTML file first. The page contains the recorded answers and requires no login or live services.
 
-- Compile content at the document and dataset levels into structured knowledge artifacts.
-- Use compilation templates to generate Wikis, Graphs, Trees, PageIndex, Mind Maps, Timelines, and Skills for different knowledge organization and reuse needs.
-- Configure compilation models and processing rules, and view, update, and regenerate knowledge artifacts.
+## 3. Try a question
 
-### 🧠 **Agentic Retrieval**
+Open **Orchard 20b-rag** and select **Run**. Paste this prompt.
 
-- Perform multi-step retrieval for complex questions: the model analyzes the question and, when needed, breaks it down, retrieves knowledge, and verifies evidence.
-- Gather more complete context through multiple rounds of retrieval and reasoning to help generate well-grounded answers.
-- Choose Low, Medium, High, or Ultra thinking modes to control retrieval and reasoning depth according to question complexity.
+> Use run_python on orchard_benchmark.csv. Print the row count of the preloaded df and report it.
 
-### 🌱 **Grounded citations with reduced hallucinations**
+Expect **240**. Expand the Agent step and check Python stdout. Then start a new run.
 
-- Visualization of text chunking to allow human intervention.
-- Quick view of the key references and traceable citations to support grounded answers.
+> Use orchard_benchmark.csv. Compute a 95% percentile bootstrap interval for the mean of sun. Use NumPy default_rng seed 42 and 2000 resamples. Print low and high using run_python on df. Name the guide you used.
 
-### 🍔 **Compatibility with heterogeneous data sources**
+Expect approximately **[−1.10417, 0.41271]** and `orchard-bootstrap.txt`. Compare the same prompt in **Orchard 20b** and **Orchard 120b**. Both baselines run Python without a retrieval node. For a missing-input example ask “Bootstrap a confidence interval for the mean.” The agent should ask which column to use.
 
-- Supports Word documents, PowerPoint presentations, Excel spreadsheets, TXT files, images, PDFs, scanned copies, structured data, web pages, and more.
+## 4. Check the experiment
 
-### 🛀 **Automated and effortless RAG workflow**
+| Configuration | Strict numeric verification | After output normalization |
+|---|---:|---:|
+| GPT-OSS 20B with retrieval | 40/48 | 42/48 |
+| GPT-OSS 20B | 35/48 | 37/48 |
+| GPT-OSS 120B | 30/48 | 38/48 |
 
-- Streamlined RAG orchestration catered to both personal and large businesses.
-- Configurable LLMs as well as embedding models.
-- Multiple recall paired with fused re-ranking.
-- Intuitive APIs for seamless integration with business.
+Across 20 tasks, three configurations and three repetitions, 174 of 180 attempts completed. The six failures count toward the scores. The 20B retrieval difference was **+10.4 percentage points** under both scoring rules. Normalization reversed the model-size comparison because some correct Python results used alternative formats. The guided model alone saw the classifier settings. These scores measure agreement with the prescribed method on synthetic data. They do not establish general model superiority.
 
-## 🔎 System Architecture
+The [report](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/results/report.md) breaks down failures and methods. Compare `bootstrap-1` trial 1 with `forest-2` trial 1 under 20B with retrieval. The first reported the correct bounds. The second ranked the guide first but the Agent failed.
 
-<div align="center" style="margin-top:20px;margin-bottom:20px;">
-<img src="https://raw.githubusercontent.com/infiniflow/ragflow-docs/main/images/structure.jpg" alt="RAGFlow system architecture" width="1000" />
-</div>
+```bash
+# Offline checks and regeneration from all 180 attempts
+bash demo.sh --check
+python3 -m evaluation.audit results
+# On the live worker in a second terminal, from the clone
+python3 -m demo.experiment          # one prompt across three workflows
+python3 -m demo.experiment --full   # optional, 180 attempts plus tool follow-ups
+```
 
-## 🏠 Local Deployment
+The live smoke test checks execution, answers and guide ranking. New runs write to a timestamped scratch directory. The full run consumes substantially more quota. Groq may vary across calls or change hosted versions. The [manifest](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/results/manifest.json) records model IDs and targets. [System prompt and indexing](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/evaluation/setup.py), [user prompts and scoring](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/evaluation/compare.py) and [offline audit](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/evaluation/audit.py) reproduce the analysis. Temperature was zero, timeout 180 seconds, tolerance 0.0001, with no LLM judge. The new relay adds rate and output limits. The archived run used direct Groq access.
 
-Local deployment supports both Docker deployment and launching from source. Docker is suitable for quick evaluation, integration testing, and production deployment, while launching from source is intended for RAGFlow development and debugging. Docker deployment does not require a Go compiler. Launching from source requires the Go version specified in `go.mod`; frontend development additionally requires Node.js and npm.
+## Data and code
 
-### 🐳 Docker Deployment
+- [Orchard](https://github.com/ies2039-oss/3033_proj/tree/codex/nyu-bursting/evaluation/orchard) includes the 240-row synthetic CSV and all four indexed text guides. [Reference generation](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/evaluation/reference.py) uses seed 3033. With NumPy 2.0.2 and scikit-learn 1.6.1 run `python3 -m evaluation.reference output/reference` and compare with `diff -r evaluation/orchard output/reference`. Live execution also uses pandas 2.3.3 and Matplotlib 3.9.4.
+- [Supplementary downloads](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/demo/data.py) fetch UCI Bike Sharing hourly data, OpenML 42165 housing data and the source PDFs for bike forecasting, AmesHousing, ISLP, XGBoost and CatBoost. The loader converts ARFF missing values to blank CSV fields. Find files in `analysis-inputs/` and `pdf/` inside the demo scratch directory. To try a PDF separately, create a dataset under **Datasets**, upload the PDF and enable parsing. These full texts are separate from the benchmark index. Personal files, private chats and publisher excerpts are excluded.
+- [Launcher](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/demo.sh) → [installation](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/demo/stage.sh) → [services](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/start-ragflow-burst.sh) → [workspace setup](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/demo/provision.py). The [pinned Go hooks](https://github.com/ies2039-oss/3033_proj/blob/ce7a819c61d3c83cca491c2a6500e38654beddbe/internal/agent/component/dataframe_tools.go) restrict tools by owner and workflow. The [Python bridge](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/bursting_python_bridge.py) runs generated analysis in Bubblewrap. The UI and ingestor use RAGFlow v1.0.0. The builder and Ollama image tags float.
+- [Owner relay setup](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/relay/README.md) is required once before distributing invitations. [Deployment notes](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/DEPLOYMENT.md) describe the earlier manually staged research environment. Use only public or synthetic data. Prompts, retrieved text and tool results can pass through Cloudflare and Groq.
 
-#### 📝 Docker Deployment Prerequisites
+## Troubleshooting
 
-- Recommended starting configuration: 4 CPU cores, 16 GB RAM, and 50 GB of available disk space. Actual requirements depend on the document engine, data volume, parsing tasks, and concurrency. Local models and other optional components may require additional resources.
-- Docker ≥ 24.0.0, Docker Compose ≥ v2.26.1.
+| Symptom | Recovery |
+|---|---|
+| Missing or expired invitation | Request a fresh private invitation from the project owner or use offline history. Never paste a Groq API key. |
+| Build or download stops | Check scratch space and outgoing HTTPS. Inspect `/scratch/$USER/orchard-demo/build.log`, then rerun `bash demo.sh`. Supplementary source failures print a warning and retry on the next launch. |
+| Port busy or workspace locked | Stop the previous launcher or use a fresh worker. Keep one active launch per account. |
+| Login page or 403 | Reopen the complete new private link after NYU sign-in. For a proxy rejection, inspect `web.log` in the printed log directory and follow the [OnDemand notes](https://github.com/ies2039-oss/3033_proj/blob/codex/nyu-bursting/DEPLOYMENT.md#run-the-retrieval-prototype-on-nyu-bursting). |
+| Model error, timeout or 429 | Wait a minute, retry a short question and check `api.log`. For missing chunks inspect `ingestor.log`. The saved experiments work during service outages. |
 
-> [!TIP]
-> If you have not installed Docker on your local machine (Windows, macOS, or Linux), see [Install Docker Engine](https://docs.docker.com/engine/install/).
-
-#### 🚀 Start up the server
-
-1. If using Elasticsearch, set `vm.max_map_count` on the Docker host to at least 262144. This step is usually unnecessary with Infinity:
-
-   > To check the value of `vm.max_map_count`:
-   >
-   > ```bash
-   > sysctl vm.max_map_count
-   > ```
-   >
-   > If you use Elasticsearch and the value is below 262144, reset it:
-   >
-   > ```bash
-   > # In this case, we set it to 262144:
-   > sudo sysctl -w vm.max_map_count=262144
-   > ```
-   >
-   > This change will be reset after a system reboot. To ensure your change remains permanent, add or update the `vm.max_map_count` value in **/etc/sysctl.conf** accordingly:
-   >
-   > ```bash
-   > vm.max_map_count=262144
-   > ```
-2. Clone the repository:
-
-   ```bash
-   git clone https://github.com/infiniflow/ragflow.git
-   ```
-3. Check out the release tag and start the server with Docker Compose:
-
-   Enter the Docker deployment directory.
-
-   ```bash
-   cd ragflow/docker
-   ```
-
-   Check out the `v1.0.0` release tag.
-
-   ```bash
-   git checkout v1.0.0
-   ```
-
-   Start the RAGFlow services and their dependencies.
-
-   ```bash
-   docker compose -f docker-compose.yml up -d
-   ```
-
-   With the default MySQL configuration, the image entrypoint runs database migrations before starting Admin, Syncer, Ingestor, API, and other services.
-
-   > In the RAGFlow open-source 1.0 release, DeepDoc uses CPU inference for layout analysis, OCR, and table recognition.
-
-4. Check the server status after startup:
-
-   Use `docker ps` to check the dependency services. After the dependencies show `healthy` and the RAGFlow container remains running, use the HTTP endpoint to determine whether RAGFlow is ready. The RAGFlow container itself does not define a Compose healthcheck.
-
-   ```bash
-   curl -f http://localhost/api/v1/system/healthz
-   ```
-
-   After receiving an HTTP 200 response, open the Web UI. If you changed `SVR_WEB_HTTP_PORT`, replace the port in the health-check URL accordingly.
-
-   If startup fails, inspect the container logs:
-
-   ```bash
-   docker logs --tail 50 ragflow-cpu
-   ```
-5. In your web browser, enter the IP address of your server and log in to RAGFlow.
-
-   > With the default settings, you only need to enter `http://IP_OF_YOUR_MACHINE` (**without** port number), because the default HTTP serving port `80` can be omitted when using the default configuration.
-
-6. After signing in, add an LLM, embedding, and reranker on the model provider page, including the model name, service address, and API key.
-
-   > For details, see [llm_api_key_setup](https://ragflow.io/docs/dev/llm_api_key_setup).
-
-   _The show is on!_
-
-See the [Quickstart guide](./docs/quickstart.mdx) for details.
-
-#### ⚙️ Docker Configuration and Adjustment
-
-Docker deployment uses `docker/.env` and `docker/docker-compose.yml`. Configure the image, ports, passwords, document engine, and model image source as described in the [Docker configuration guide](./docker/README.md). For platform support (note that macOS is not currently supported), see the [Go Docker image build and platform support guide](./docs/develop/build_docker_image.mdx). To build the Docker image from source, see the [Go Docker image build and platform support guide](./docs/develop/build_docker_image.mdx).
-
-For document-engine changes, configuration updates, restarting services, and retaining or removing existing data, follow the Docker configuration guide.
-
-### 🔨 Launch from Source
-
-#### 📝 Source Build Prerequisites
-
-1. Clone the repository and install the Go version specified in `go.mod` (currently Go 1.27), Clang 20, LLD 20, CMake ≥ 4.0, and PCRE2 development files. Go services depend on CGO and native static libraries; [build.sh](./build.sh) sets the required build parameters.
-
-   ```bash
-   git clone https://github.com/infiniflow/ragflow.git
-   cd ragflow
-   ```
-
-2. Run the dependency download script once to prepare everything the local Go server needs to build, run, parse documents and count tokens (`download_dev_deps.py` fetches the native static libraries and the runtime resources — cl100k vocabulary, DeepDoc `.ort` weights, embedding tokenizer assets):
-
-   ```bash
-   uv run tools/scripts/download_dev_deps.py
-   ```
-
-   This is the local-dev one-stop: after one run the environment is ready, and already-present files are skipped so re-running never re-downloads. The image-facing counterpart `deps/download_deps.py` fetches the same runtime resources and skips the native `.a` files — run it only when building the dependency image or in CI, not for local development.
-
-   `download_dev_deps.py` pulls and unpacks pdfium, pdf_oxide, office_oxide, and onnxruntime under `~/ragflow-native-libs`, and writes the cl100k vocabulary, DeepDoc models, and embedding tokenizer assets under `deps/`. It is a Python script; `uv run` installs its declared dependencies (`requests` and `huggingface-hub`) automatically. Skip this step if you have prepared the same resources by other means. When started from the repository root, Go services automatically find `internal/rag/res/deepdoc`; to start from another directory, set `DEEPDOC_MODEL_DIR` to its absolute path.
-
-3. Build the services:
-
-   ```bash
-   ./build.sh --all
-   ```
-
-4. Start the local dependency services and make sure the hosts and ports in **conf/service_conf.yaml** point to addresses accessible from the host. If using Elasticsearch, first set `vm.max_map_count` on the Docker host to at least `262144`.
-
-   ```bash
-   sudo sysctl -w vm.max_map_count=262144
-   docker compose --env-file docker/.env -f docker/docker-compose-base.yml up -d --wait es01 mysql minio nats kvrocks
-   ```
-
-5. Start RAGFlow:
-
-   ```bash
-   ./bin/ragflow_server
-   ```
-
-   The OSS server runs all services in one Go process. It migrates the database, starts Admin and initializes the
-   superuser, then starts API, Ingestor, Syncer, and Chatter. Admin listens on
-   `9381` and API on `9380` by default. Stop the process to stop all services.
-   Configure service settings in `conf/service_conf.yaml` or environment variables.
-
-6. Inspect the available options with `./bin/ragflow_server --help`.
-
-7. Only when developing the frontend, install Node.js and npm, then start the React frontend:
-
-   ```bash
-   cd web
-   npm install
-   ```
-
-   After the services start, confirm that the API is ready:
-
-   ```bash
-   curl -f http://127.0.0.1:9380/api/v1/system/healthz
-   ```
-
-   An HTTP 200 response indicates that the API is responding. See [Launch Service from Source](./docs/develop/launch_ragflow_from_source.md#5-verify-the-startup) for complete frontend and DeepDoc verification steps.
-
-See [Launch Service from Source](./docs/develop/launch_ragflow_from_source.md) for details.
-
-## 📚 Documentation
-
-- [Quickstart](https://ragflow.io/docs/dev/)
-- [Configuration](https://ragflow.io/docs/dev/configurations)
-- [Release notes](https://ragflow.io/docs/dev/release_notes)
-- [User guides](https://ragflow.io/docs/category/user-guides)
-- [Developer guides](https://ragflow.io/docs/category/developer-guides)
-- [References](https://ragflow.io/docs/dev/category/references)
-- [FAQs](https://ragflow.io/docs/dev/faq)
-
-## 📜 Roadmap
-
-See the [RAGFlow Roadmap 2026](https://github.com/infiniflow/ragflow/issues/12241).
-
-## 🏄 Community
-
-- [Discord](https://discord.gg/NjYzJD3GM3)
-- [X](https://x.com/infiniflowai)
-- [GitHub Discussions](https://github.com/orgs/infiniflow/discussions)
-
-## 🙌 Contributing
-
-RAGFlow flourishes via open-source collaboration. In this spirit, we embrace diverse contributions from the community. If you would like to be a part, review our [Contribution Guidelines](https://ragflow.io/docs/dev/contributing) first.
-
-## 🤝 Sponsors
-
-<div align="center">
-  <a href="https://coderabbit.link/ragflow">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/infiniflow/ragflow-docs/refs/heads/image/image/sponsors/coderabbit-dark.svg" />
-      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/infiniflow/ragflow-docs/refs/heads/image/image/sponsors/coderabbit-light.svg" />
-      <img src="https://raw.githubusercontent.com/infiniflow/ragflow-docs/refs/heads/image/image/sponsors/coderabbit-light.svg" alt="CodeRabbit" width="360" />
-    </picture>
-  </a>
-  <br />
-  <sub>Code reviews powered by CodeRabbit</sub>
-</div>
+**Validation status.** The earlier staged Bursting deployment produced the archived results. Both GPT-OSS models passed a live arithmetic check through the hosted relay. The fresh-account installer, automatic sign-in and complete RAGFlow workflow still need an end-to-end Bursting run.
