@@ -159,7 +159,8 @@ export RAGFLOW_HOST=127.0.0.1 DOC_ENGINE=elasticsearch DB_TYPE=mysql CLICKHOUSE_
 export OLLAMA_SIF="$images/ollama.sif" OLLAMA_MODELS="$base/models"
 
 start ollama bash "$script_dir/serve-models.sh" serve
-start mysql singularity run -B "$state/mysql:/var/lib/mysql,$runtime:/var/run/mysqld" \
+# The image uses MYSQL_USER to create a non-root user on first boot.
+start mysql env -u MYSQL_USER -u MYSQL_PASSWORD singularity run -B "$state/mysql:/var/lib/mysql,$runtime:/var/run/mysqld" \
   "$images/mysql.sif" mysqld --bind-address=127.0.0.1 --mysqlx=OFF --max-allowed-packet=1G
 start nats singularity exec -B "$state/nats:/state" "$images/nats.sif" /nats-server -a 127.0.0.1 -p 4222 -js -sd /state
 start kvrocks singularity exec -B "$state/kvrocks:/state" "$images/kvrocks.sif" kvrocks -c "$runtime/kvrocks.conf"
