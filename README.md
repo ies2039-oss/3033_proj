@@ -20,7 +20,11 @@
 
 ## 2. Clone and launch
 
-Have the private invitation ready. In the JupyterLab terminal, run these commands once.
+Allow **about 20 minutes for the first installation** after you start `bash demo.sh`. Download speeds can affect the timing.
+
+The **private review invitation expires at the end of January 15, 2027 (New York time)**. After that date, request a new invitation for live chat or use the offline history below.
+
+Have the invitation ready and run these commands in the JupyterLab terminal.
 
 ```bash
 cd ~
@@ -97,6 +101,6 @@ The live smoke test checks execution, answers and guide ranking. New runs write 
 
 ## What we verified on December 15, 2026
 
-We started with an empty demo directory on an NYU Bursting CPU worker and fixed first-install issues during that run. We then cloned again on the same worker, keeping the downloaded container images, Python environment and invitation. With a new database and no previous demo data, model weights or compiled server, `bash demo.sh` reached a healthy workspace in **4 minutes 21 seconds**. Allow extra time for a first install. Packaging Ollama alone took about seven minutes.
+On a fresh NYU Bursting worker with an empty demo directory, `bash demo.sh` took **19 minutes** to download dependencies, build the server and pass the health check. A separate run with the container images, Python environment and invitation already cached took **4 minutes 21 seconds**.
 
-All 21 Python tests passed. The live smoke test passed twice across all three workflows. Every workflow executed Python and returned the correct bootstrap interval. Retrieval ranked the bootstrap guide first. We also verified automatic sign-in, both chat prompts above and the saved failure in Guest Chrome. The 180 archived attempts were reanalyzed offline. We did not repeat the full study through the relay.
+All 21 Python tests passed. The live smoke test passed across all three workflows. Every workflow executed Python and returned the correct bootstrap interval. Retrieval ranked the bootstrap guide first. We also verified automatic sign-in, both chat prompts above and the saved failure in Guest Chrome. The 180 archived attempts were reanalyzed offline. We did not repeat the full study through the relay.
